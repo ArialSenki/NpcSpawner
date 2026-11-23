@@ -1,4 +1,4 @@
-# NPC Spawner 1.2.0-beta
+# NPC Spawner 1.2.1-beta
 
 > **Beta.** It works, but it is still being finished: expect rough edges. If something goes wrong, a report with `NpcSpawner.log` helps.
 
@@ -12,6 +12,7 @@ Works on **Elden Ring 1.17, 1.17.1 and 1.17.2, worldwide and Japanese, PC** (eld
 - **Spawn anything:** every NpcParam row of the game and the DLC, by name (the game's language or English) or by ID.
 - **Ordered lists:** by type (bosses, enemies, invaders and hostile NPCs, spirit ashes and allies, other NPCs) and by the zone of the game's maps where each one is placed (114 zones in 9 areas).
 - **Where and how strong:** each row of the lists shows the health a character spawns with and the first zone where the game places it ("+2": two more), the game's area scaling included (Margit: 4174). In the spawned characters' list, a character's page shows every zone and its health: base, area scaling and attack.
+- **One name per row:** rows show the game's name, in the game's language, with a phase or form as a short suffix ("(phase 2)") and the zone shortened when a row is too long for the F11 menu. The English community name, when it is another one, is on a spawned character's page ("Also called") and the search still finds it.
 - **Each character as boss, enemy, ally or NPC:** every character is listed once per way to spawn it: **[boss]** for a boss, then **[enemy]** (or **[invader]**), **[ally]** and **[NPC]**. A way the game has its own row for uses that row on its own side (Millicent: her invader, her summon-sign version and her NPC); one it has not uses the character's best row put on that side. Choosing one sets Side to match. Without unnamed rows, dummies, corpses and the game's invisible stand-ins for things you talk to or use (bonfires, altars...). "Every row" shows all the game's rows, area variants included.
 - **Their own AI:** a character spawns with the AI the game's maps give it.
 - **How many, where and how:** up to 20 at once, in front of you, on you, on your lock-on target, on a saved point or at random; in a line, a circle or a grid.

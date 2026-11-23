@@ -703,6 +703,9 @@ en: Ten pages on
 tr:
 
 # A spawned character's page: where the game places it and its health.
+en: Also called
+tr: 
+
 en: Found in
 tr: 
 

@@ -704,6 +704,9 @@ en: Ten pages on
 tr: 向后十页
 
 # A spawned character's page: where the game places it and its health.
+en: Also called
+tr: 又名
+
 en: Found in
 tr: 所在位置
 

@@ -1,4 +1,4 @@
-# NPC Spawner 1.2.0-beta
+# NPC Spawner 1.2.1-beta
 
 > **Beta.** Funciona, pero todavía se está terminando: puede tener detalles por pulir. Si algo falla, ayuda un informe con `NpcSpawner.log`.
 
@@ -12,6 +12,7 @@ Funciona en **Elden Ring 1.17, 1.17.1 y 1.17.2, versión mundial y japonesa, PC*
 - **Invocar a cualquiera:** todas las filas de NpcParam del juego y del DLC, por nombre (en el idioma del juego o en inglés) o por ID.
 - **Listas ordenadas:** por tipo (jefes, enemigos, invasores y NPC hostiles, cenizas y aliados, otros NPC) y por la zona de los mapas del juego donde aparece cada uno (114 zonas en 9 áreas).
 - **Dónde está y cuánto aguanta:** cada fila de las listas muestra la primera zona donde el juego coloca a ese personaje («+2»: dos más) y la vida con la que aparece, con el escalado por zona del juego (Margit: 4174). En la lista de invocados, la página de cada personaje muestra todas sus zonas y su vida: la base, el escalado por zona y el ataque.
+- **Un nombre por fila:** las filas muestran el nombre del juego, en su idioma, con la fase o la forma como un sufijo corto («(phase 2)») y la zona acortada cuando la fila no cabe en el menú F11. El nombre inglés de la comunidad, si es otro, sale en la página del personaje invocado («Also called») y la búsqueda lo sigue encontrando.
 - **Cada personaje como jefe, enemigo, aliado o NPC:** cada personaje sale una vez por cada forma de invocarlo: **[boss]** si es jefe, y luego **[enemy]** (o **[invader]**), **[ally]** y **[NPC]**. Si el juego tiene una fila propia para esa forma, se usa en su bando (Millicent: su invasora, su versión de señal de invocación y su NPC); si no, se usa la mejor fila del personaje en ese bando. Al elegir una, «Side» se pone a juego. Sin filas sin nombre, muñecos, cadáveres ni los sustitutos invisibles del juego para lo que se usa o con lo que se habla (hogueras, altares...). «Every row» muestra todas las filas del juego, con las variantes de cada zona.
 - **Su propia IA:** cada personaje aparece con la IA que le dan los mapas del juego.
 - **Cuántos, dónde y cómo:** hasta 20 de una vez, delante de ti, encima, sobre tu objetivo fijado, en un punto guardado o al azar; en línea, en círculo o en cuadrícula.
