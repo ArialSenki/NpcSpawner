@@ -55,7 +55,7 @@ pub fn hooked() -> bool {
 /// waits on it), then the tail, then the real head. A thread already past
 /// the head can still meet a half-written tail; the hook is only put in and
 /// taken out when NPC Spawner's own talk menu opens and closes.
-fn write_code(at: usize, bytes: &[u8; 12]) -> bool {
+pub(crate) fn write_code(at: usize, bytes: &[u8; 12]) -> bool {
     let mut old = PAGE_PROTECTION_FLAGS(0);
     unsafe {
         if VirtualProtect(at as *const _, 12, PAGE_EXECUTE_READWRITE, &mut old).is_err() {

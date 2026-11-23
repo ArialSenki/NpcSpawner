@@ -1,4 +1,4 @@
-# NPC Spawner 1.0.0-beta
+# NPC Spawner 1.2.0-beta
 
 > **Beta.** Funciona, pero todavía se está terminando: puede tener detalles por pulir. Si algo falla, ayuda un informe con `NpcSpawner.log`.
 
@@ -11,13 +11,24 @@ Funciona en **Elden Ring 1.17, 1.17.1 y 1.17.2, versión mundial y japonesa, PC*
 
 - **Invocar a cualquiera:** todas las filas de NpcParam del juego y del DLC, por nombre (en el idioma del juego o en inglés) o por ID.
 - **Listas ordenadas:** por tipo (jefes, enemigos, invasores y NPC hostiles, cenizas y aliados, otros NPC) y por la zona de los mapas del juego donde aparece cada uno (114 zonas en 9 áreas).
-- **Uno por personaje** por defecto: una sola fila por personaje, sin filas sin nombre, muñecos ni personajes que no combaten. «Every row» las muestra todas, con las variantes de cada zona.
+- **Dónde está y cuánto aguanta:** cada fila de las listas muestra la primera zona donde el juego coloca a ese personaje («+2»: dos más) y la vida con la que aparece, con el escalado por zona del juego (Margit: 4174). En la lista de invocados, la página de cada personaje muestra todas sus zonas y su vida: la base, el escalado por zona y el ataque.
+- **Cada personaje como jefe, enemigo, aliado o NPC:** cada personaje sale una vez por cada forma de invocarlo: **[boss]** si es jefe, y luego **[enemy]** (o **[invader]**), **[ally]** y **[NPC]**. Si el juego tiene una fila propia para esa forma, se usa en su bando (Millicent: su invasora, su versión de señal de invocación y su NPC); si no, se usa la mejor fila del personaje en ese bando. Al elegir una, «Side» se pone a juego. Sin filas sin nombre, muñecos, cadáveres ni los sustitutos invisibles del juego para lo que se usa o con lo que se habla (hogueras, altares...). «Every row» muestra todas las filas del juego, con las variantes de cada zona.
 - **Su propia IA:** cada personaje aparece con la IA que le dan los mapas del juego.
 - **Cuántos, dónde y cómo:** hasta 20 de una vez, delante de ti, encima, sobre tu objetivo fijado, en un punto guardado o al azar; en línea, en círculo o en cuadrícula.
-- **Bando:** hostil, de tu lado o neutral. Al cambiarlo cambian también los ya invocados.
-- **Los aliados no se quedan atrás:** un aliado que se queda a más de 20 m durante 4 segundos pasa a estar detrás de ti (`FollowDistance`, 0 = desactivado). No te siguen andando por su cuenta.
+- **Bando:** el del juego, de tu lado, enemigo tuyo y de tus aliados, o NPC neutral: cualquier personaje puede ser cualquiera de ellos. Al cambiarlo cambian también los ya invocados.
+- **Los aliados te siguen y pelean como las cenizas (activado por defecto):** un NPC de señal de invocación (Millicent, Nepheli...) aparece como su invocación, con su propia IA, y el juego lo trata como compañero: camina detrás de ti y pelea a tu lado. Un humano sin versión de combate puesto de tu lado pelea con la IA de una ceniza humana. Desactivado, una fila aliada aparece como su versión invasora de tu lado: pelea, pero no te sigue.
+- **Los aliados no se quedan atrás (opcional, desactivado por defecto):** «Allies left behind catch up» (`FollowDistance`, en metros): un aliado a más de 6 m recibe su punto de vuelta detrás de ti, así que un jefe o un enemigo de tu lado, cuya IA no sigue por sí sola, camina detrás de ti (despacio); uno que se queda más lejos que esa distancia se acerca, mientras está a tu espalda y fuera de la vista.
 - **IA:** activa, en pausa o quieta (se anima, pero ni se mueve ni ataca).
 - **Vida:** vida al aparecer, vida infinita, invulnerable.
+- **Daño, escalado de NG+ y tamaño:** el daño que reciben (del 0 % al 400 % del del juego), uno de los efectos de escalado de NG+ del juego (multiplica vida y ataque; el menú muestra cuánto) y su tamaño (solo la apariencia: sus golpes siguen siendo los del juego).
+- **Jefes como jefes:** los jefes se reconocen por la marca de jefe del propio juego, y un jefe cuyas fases son personajes distintos sale con cada fase bajo el nombre de su barra de vida: Malenia, Blade of Miquella y Malenia, Goddess of Rot (su segunda fase, completa con sus alas). Experimental: «Boss health bar» muestra la barra de jefe del juego para un jefe invocado (solo [boss]). Los eventos de su arena (cambios de fase, recompensas) no se ejecutan.
+- **Humanos con su equipo:** los NPC humanos y los invasores aparecen con su cuerpo, su cara y su equipo, como les dan los mapas del juego. «Looks» elige otro de los aspectos que el juego da a un personaje (Millicent con o sin su prótesis...).
+- **Equipo:** en la lista de invocados, quítale piezas a un humano (armas, armadura, cara y pelo, talismanes, hechizos); vuelve a aparecer en el sitio sin ellas.
+- **Partes del modelo:** en la lista de invocados, muestra u oculta cada parte del modelo de un personaje (las alas de Malenia, la ropa de su primera fase, su espada...); vuelve a aparecer en el sitio con ellas.
+- **Los cuerpos se quedan (opcional, desactivado por defecto):** «Spawned bodies stay»: solo para los personajes que invoca, el cuerpo de uno muerto se queda donde cayó, quieto, con las partes que tenía en vida y sin repetir su desvanecimiento una y otra vez (para Keep bodies de NativeTweaks). Desactivado, mueren como en el juego y se desvanecen.
+- **Grupos y peleas:** pon personajes en el grupo A o B y haz que peleen: A contra B (los dos contra ti), A de tu lado contra B, o todos contra todos.
+- **Personajes invocados:** una lista con la vida, el bando y la IA de cada uno; trae a uno hasta ti, cúralo, cambia su IA, su bando o su grupo, o quítalo.
+- **Favoritos y presets:** guarda los personajes que más usas y, con un nombre, qué y cómo invocar (NpcSpawner-favorites.ini, NpcSpawner-presets.ini).
 - **Reiniciar a todos** (curarlos y devolverlos a su sitio; los muertos vuelven a aparecer), **quitar el último**, **quitar a todos**.
 - **Límite de personajes activos:** el juego mantiene unos 60 personajes activos y desactiva enemigos del mapa por cada invocado. Subir el límite los mantiene (experimental, cuesta rendimiento).
 
@@ -28,7 +39,7 @@ Funciona en **Elden Ring 1.17, 1.17.1 y 1.17.2, versión mundial y japonesa, PC*
 
 ## Atajos
 
-Los eliges tú: cualquier tecla con Ctrl, Shift o Alt, o ninguna, para cada acción. Se asignan en el menú de diálogo (Spawn options > Hotkeys: elige una acción y pulsa las teclas nuevas), en la pestaña de NativeTweaks (Hotkeys) o en `[Hotkeys]` de `NpcSpawner.ini`. Los cambios se aplican al momento, sin reiniciar. Solo funcionan con la ventana del juego delante. Los de serie:
+Los eliges tú: cualquier tecla con Ctrl, Shift o Alt, o ninguna, para cada acción. Se asignan en el menú de diálogo (Hotkeys...: elige una acción y pulsa las teclas nuevas), en la pestaña de NativeTweaks (Hotkeys) o en `[Hotkeys]` de `NpcSpawner.ini`. Los cambios se aplican al momento, sin reiniciar. Solo funcionan con la ventana del juego delante. Los de serie:
 
 | Teclas | Acción |
 |---|---|
@@ -59,11 +70,19 @@ En cuanto un menú cambia un ajuste, se usan los ajustes del menú en vez de los
 El límite de personajes activos y los presupuestos de actualización (`MaxActive`, `UpdateNear`, `UpdateFar`) siguen subidos hasta cerrar el juego, aunque se quiten todos los invocados.
 El log es `NpcSpawner.log`, junto a la DLL (con MO2, en `overwrite\DLLs`). Empieza de cero en cada arranque.
 
+## Idiomas
+
+El menú está en inglés, y en chino simplificado cuando el juego está en chino simplificado (`NpcSpawner.schinese.txt` junto a la DLL). Los nombres de personajes y zonas salen siempre del juego, en su idioma. Para traducir el menú, copia `NpcSpawner.lang-template.txt` como `NpcSpawner.<idioma>.txt` (el idioma de Steam del juego: `tchinese`, `japanese`, `koreana`, `french`, `german`, `spanish`, `latam`, `italian`, `polish`, `brazilian`, `russian`, `thai`, `arabic`) o como `NpcSpawner.lang.txt` (se usa sea cual sea el idioma del juego), y rellena cada línea `tr:`. Lo que quede vacío sigue en inglés. El archivo se lee al construir el menú, al arrancar el juego.
+
 ## Conviene saber
 
 - Los invocados no se guardan: desaparecen en la siguiente pantalla de carga.
 - Los personajes que solo salen en cinemáticas o que forman parte de un jefe mayor pueden quedarse quietos o verse mal, y algunos jefes dependen de los eventos de su arena.
 - Hasta 76 invocados a la vez (la lista de depuración del juego), 30 por defecto.
+- Los jefes y enemigos de tu lado solo te siguen con «Allies left behind catch up», y despacio: su IA no sigue por sí sola.
+- Muchos humanos o jefes grandes a la vez bajan el rendimiento (como lo harían en el juego).
+- Fallo conocido: el cuerpo de Malenia pierde sus partes unos segundos después de morir (su animación de muerte las oculta; vuelven cuando el cuerpo se queda quieto).
+- Algunos personajes solo existen en una postura: el modelo de Ranni es el de ella sentada en su silla.
 
 ## Créditos
 

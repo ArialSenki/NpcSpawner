@@ -26,6 +26,8 @@ for f in ("README.md", "README.es.md"):
 files = [
     ("DLLs/NpcSpawner.dll", dll),
     ("DLLs/NpcSpawner.ini", os.path.join(MOD, "NpcSpawner.ini")),
+    ("DLLs/NpcSpawner.schinese.txt", os.path.join(MOD, "lang", "NpcSpawner.schinese.txt")),
+    ("DLLs/NpcSpawner.lang-template.txt", os.path.join(MOD, "lang", "NpcSpawner.lang-template.txt")),
     ("README.md", os.path.join(MOD, "README.md")),
     ("README.es.md", os.path.join(MOD, "README.es.md")),
     ("THIRD-PARTY-NOTICES.txt", os.path.join(MOD, "THIRD-PARTY-NOTICES.txt")),

@@ -1,14 +1,19 @@
 """Builds mod/data/npc_zones.tsv from the enemy placements of the game's maps.
 
-Input: msb_enemies.tsv (map, NpcParamId, ThinkParamId, part, model), written by
+Input: msb_enemies.tsv (map, NpcParamId, ThinkParamId, part, model[, CharaInitParamId,
+EntityId]), written by
 tools/msbdump (reads every MSB of the packed game with Smithbox's libraries,
 read only), and Smithbox's map names (Assets/Aliases/ER/MapNames.json, MIT).
 
 Output (UTF-8, tab separated):
   Z <index> <group> <zone>          one line per zone
-  <NpcParamId> <zone index>,... <ThinkParamId>
-                                    the zones a row is placed in, and the AI
-                                    the maps give it most often (0 = none)
+  <NpcParamId> <zone index>,... <ThinkParamId> <model> <CharaInitParamId>
+                                    the zones a row is placed in, and what the
+                                    maps give it most often: AI (0 = none),
+                                    model (cXXXX number; -1 = the NpcParamId's
+                                    own, (id / 10000) % 10000) and CharaInitParam
+                                    (equipment and looks of human characters;
+                                    -1 = none)
 """
 import collections, json, re, sys
 
@@ -82,14 +87,21 @@ def zone_of(m):
 zones = {}
 by_npc = collections.defaultdict(set)
 thinks = collections.defaultdict(collections.Counter)
+models = collections.defaultdict(collections.Counter)
+inits = collections.defaultdict(collections.Counter)
 unknown = collections.Counter()
 for line in open(enemies, encoding="utf-8"):
-    m, npc, think = line.split("\t")[:3]
+    f = line.rstrip("\n").split("\t")
+    m, npc, think = f[:3]
     npc = int(npc)
     if npc <= 0:
         continue
     if int(think) > 0:
         thinks[npc][int(think)] += 1
+    if len(f) > 4 and f[4].startswith("c") and f[4][1:].isdigit():
+        models[npc][int(f[4][1:])] += 1
+    if len(f) > 5 and f[5].lstrip("-").isdigit() and int(f[5]) > 0:
+        inits[npc][int(f[5])] += 1
     z = zone_of(m)
     if z is None:
         unknown[m] += 1
@@ -104,7 +116,11 @@ with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(f"Z\t{k}\t{g}\t{n}\n")
     for npc in sorted(by_npc):
         think = thinks[npc].most_common(1)[0][0] if thinks[npc] else 0
-        f.write(f"{npc}\t{','.join(str(remap[i]) for i in sorted(by_npc[npc], key=lambda i: remap[i]))}\t{think}\n")
+        model = models[npc].most_common(1)[0][0] if models[npc] else -1
+        if model == (npc // 10000) % 10000:
+            model = -1
+        init = inits[npc].most_common(1)[0][0] if inits[npc] else -1
+        f.write(f"{npc}\t{','.join(str(remap[i]) for i in sorted(by_npc[npc], key=lambda i: remap[i]))}\t{think}\t{model}\t{init}\n")
 print(len(order), "zones,", len(by_npc), "NpcParam rows placed; unknown maps", dict(unknown))
 for g in dict.fromkeys(z[0] for z in order):
     print(g, ":", ", ".join(z[1] for z in order if z[0] == g))

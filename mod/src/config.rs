@@ -37,21 +37,31 @@ pub enum AiMode {
     Still,
 }
 
+/// Team type of ordinary enemies (6): hostile to the player and allies.
+pub const TEAM_ENEMY: u8 = 6;
+
 impl Team {
-    /// Hostile -> Ally -> Neutral -> Hostile (a raw team goes back to Hostile).
+    /// As in the game -> Ally -> Enemy -> Neutral NPC -> as in the game (any
+    /// other raw team goes back to as in the game). Any character can be any
+    /// of them.
     pub fn next(self) -> Self {
         match self {
             Team::AsSpawned => Team::Ally,
-            Team::Ally => Team::Neutral,
+            Team::Ally => Team::Raw(TEAM_ENEMY),
+            Team::Raw(TEAM_ENEMY) => Team::Neutral,
             _ => Team::AsSpawned,
         }
     }
 
     pub fn name(self) -> &'static str {
         match self {
-            Team::AsSpawned => "hostile",
+            Team::AsSpawned => "as in the game",
             Team::Ally => "ally",
-            Team::Neutral => "neutral",
+            Team::Neutral => "neutral NPC",
+            Team::Raw(23) => "group A team",
+            Team::Raw(24) => "group B team",
+            Team::Raw(29) => "against everyone",
+            Team::Raw(6) => "enemy",
             Team::Raw(_) => "custom team",
         }
     }
@@ -65,6 +75,66 @@ impl AiMode {
             AiMode::Still => AiMode::Active,
         }
     }
+}
+
+/// Fights between the spawned characters: who gets which team (see
+/// Fight::team). Team values from Smithbox's TEAM_TYPE list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fight {
+    /// Each one keeps its Side.
+    Off,
+    /// Group A (team 23, "Enemy 1") against group B (24, "Enemy 2"); both
+    /// are enemies of the player too.
+    AgainstEachOther,
+    /// Group A on the player's side (47) against group B (6, enemy).
+    AWithYou,
+    /// Everyone against everyone (29, "Indiscriminate"), groups or not.
+    Everyone,
+}
+
+impl Fight {
+    pub fn next(self) -> Self {
+        match self {
+            Fight::Off => Fight::AgainstEachOther,
+            Fight::AgainstEachOther => Fight::AWithYou,
+            Fight::AWithYou => Fight::Everyone,
+            Fight::Everyone => Fight::Off,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Fight::Off => "off",
+            Fight::AgainstEachOther => "group A against group B (both against you)",
+            Fight::AWithYou => "group A with you against group B",
+            Fight::Everyone => "everyone against everyone",
+        }
+    }
+
+    /// The team a character of `group` (0 none, 1 A, 2 B) gets, if any.
+    pub fn team(self, group: u8) -> Option<Team> {
+        match (self, group) {
+            (Fight::Off, _) => None,
+            (Fight::Everyone, _) => Some(Team::Raw(29)),
+            (Fight::AgainstEachOther, 1) => Some(Team::Raw(23)),
+            (Fight::AgainstEachOther, 2) => Some(Team::Raw(24)),
+            (Fight::AWithYou, 1) => Some(Team::Ally),
+            (Fight::AWithYou, 2) => Some(Team::Raw(6)),
+            _ => None,
+        }
+    }
+}
+
+pub fn group_name(group: u8) -> &'static str {
+    match group {
+        1 => "A",
+        2 => "B",
+        _ => "none",
+    }
+}
+
+pub fn next_group(group: u8) -> u8 {
+    (group + 1) % 3
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -128,13 +198,45 @@ pub struct Config {
     /// Allies (Side = Ally, AI active) left beyond this many metres for 4 s
     /// are moved behind the player (0 = off).
     pub follow_distance: f32,
+    /// Experimental: allies are made the game's companions (spirit-ash
+    /// style): the companion bit of the character (ChrIns+0x1C9, 0x4, which
+    /// the AI's GetBuddyFollowType checks) and isBuddyAI = 1 in their AI row.
+    pub buddy_ai: bool,
     /// Research tools: Ctrl+Shift+F7 memory dumps, and the catalogue written
     /// next to the DLL (NpcSpawner-catalog.tsv, NpcSpawner-npcnames.tsv).
     pub research: bool,
+    /// Tests: the debug creator's enemy type for c0000 spawns (-1 = automatic:
+    /// 1, which makes them a PlayerIns).
+    pub human_enemy_type: i32,
+    /// The model parts a spawn is created with (bit n = part n), -1 = its
+    /// NpcParam row's. Set by the talk menu's parts page; not saved.
+    pub model_mask: i64,
+    /// Pieces of a human's CharaInitParam left out of a spawn (bit n =
+    /// arena::EQUIP_SLOTS[n]). Set by the talk menu's equipment page; not saved.
+    pub equip_off: u16,
     /// Raise the game's active-character limit (normal and alternate) to at
     /// least this value (0 = the game's own; WW 2.7.2.0 activates 58).
     pub max_active: i32,
     pub update_far: i32,
+    /// Damage the spawned characters take, % of what the game deals (100 =
+    /// as the game; 0 = none, they still react to hits).
+    pub damage_taken: u32,
+    /// SpEffect applied when a character appears (0 = none): the game's
+    /// NG+ scaling rows multiply its health and attack.
+    pub scaling: i32,
+    /// Size of the spawned characters, % (looks only: their hits and hit
+    /// boxes stay the game's).
+    pub size: u32,
+    /// Experimental: a spawned boss shows the game's boss health bar (one of
+    /// its three slots, while the boss lives).
+    pub boss_bar: bool,
+    /// Dead bodies stay where they fell (frozen after a few seconds, with the
+    /// parts they had alive, without their death fade playing again). Off: the
+    /// game's own death (they fade away). On with NativeTweaks' Keep bodies.
+    pub keep_bodies: bool,
+    /// Group of the next spawns for Fight: 0 none, 1 A, 2 B.
+    pub group: u8,
+    pub fight: Fight,
     /// Hotkeys on (false: none of them does anything).
     pub hotkeys_on: bool,
     /// One per hotkeys::ACTIONS (Hotkey::NONE = that action has none).
@@ -167,9 +269,20 @@ impl Default for Config {
             max_active: 0,
             own_tab: false,
             search_all: false,
-            follow_distance: 20.0,
+            follow_distance: 0.0,
+            buddy_ai: true,
             research: false,
+            human_enemy_type: -1,
+            model_mask: -1,
+            equip_off: 0,
             update_far: 0,
+            damage_taken: 100,
+            boss_bar: false,
+            keep_bodies: false,
+            scaling: 0,
+            size: 100,
+            group: 0,
+            fight: Fight::Off,
             hotkeys_on: true,
             hotkeys: hotkeys::DEFAULTS,
         }
@@ -254,9 +367,37 @@ impl Config {
                 "neutralteam" => v.parse::<u8>().map(|x| c.neutral_team = x).is_ok(),
                 "sidechangerespawn" => bool_of(v).map(|b| c.side_change_respawn = b).is_some(),
                 "invulnerable" => bool_of(v).map(|b| c.invulnerable = b).is_some(),
+                "damagetaken" => v.parse::<u32>().map(|x| c.damage_taken = x.min(1000)).is_ok(),
+                "bossbar" => bool_of(v).map(|b| c.boss_bar = b).is_some(),
+                "spawnedbodiesstay" => bool_of(v).map(|b| c.keep_bodies = b).is_some(),
+                "scaling" => v.parse::<i32>().map(|x| c.scaling = x.max(0)).is_ok(),
+                "size" => v.parse::<u32>().map(|x| c.size = x.clamp(10, 500)).is_ok(),
+                "group" => {
+                    let g = match lv.as_str() {
+                        "none" | "0" => Some(0),
+                        "a" | "1" => Some(1),
+                        "b" | "2" => Some(2),
+                        _ => None,
+                    };
+                    g.map(|g| c.group = g).is_some()
+                }
+                "fight" => {
+                    let f = match lv.as_str() {
+                        "off" => Some(Fight::Off),
+                        "aagainstb" | "againsteachother" => Some(Fight::AgainstEachOther),
+                        "awithyou" => Some(Fight::AWithYou),
+                        "everyone" => Some(Fight::Everyone),
+                        _ => None,
+                    };
+                    f.map(|f| c.fight = f).is_some()
+                }
                 "searchall" => bool_of(v).map(|b| c.search_all = b).is_some(),
                 "followdistance" => v.parse::<f32>().map(|x| c.follow_distance = x.clamp(0.0, 100.0)).is_ok(),
+                "buddyai" => bool_of(v).map(|b| c.buddy_ai = b).is_some(),
+                // A test of 1.0.0-beta that did not work (ignored).
+                "walkwithme" => true,
                 "research" => bool_of(v).map(|b| c.research = b).is_some(),
+                "humanenemytype" => v.parse::<i32>().map(|x| c.human_enemy_type = x.clamp(-1, 255)).is_ok(),
                 // Keys of the removed arena (0.6.x INIs): ignored.
                 "arenablock" | "arenax" | "arenay" | "arenaz" | "arenayaw" | "keepernpcparamid"
                 | "keeperchrid" | "keeperthinkid" | "keeperactionbutton" => true,
@@ -329,7 +470,7 @@ impl Config {
              ; NumDecimal, Insert, Delete, Home, End, PageUp, PageDown, Up, Down, Left, Right,\n\
              ; Space, Enter, Tab, Backspace, Pause, Mouse3 (middle), Mouse4, Mouse5.\n\
              ; None = no hotkey. The modifiers must match exactly. Avoid Alt+F4.\n\
-             ; The talk menu can also assign them: Spawn options > Hotkeys.\n\
+             ; The talk menu can also assign them: Hotkeys...\n\
              ; 0 = every hotkey off.\n",
         );
         s.push_str(&format!("Hotkeys = {}\n", if self.hotkeys_on { 1 } else { 0 }));
@@ -391,7 +532,7 @@ impl Config {
              [Behaviour]\n\
              ; Active, Paused, Still\n\
              AI = {ai}\n\
-             ; Hostile (as spawned), Ally (team 47), Neutral (NeutralTeam, does not fight you) or a raw teamType number\n\
+             ; Hostile (as in the game), Ally (team 47), 6 (enemy of you and your allies), Neutral (NeutralTeam, does not fight you) or a raw teamType number\n\
              Team = {team}\n\
              ; health at spawn, % of max\n\
              HpPercent = {}\n\
@@ -406,6 +547,26 @@ impl Config {
              NeutralTeam = {}\n\
              ; allies left farther than this (metres) for 4 s are moved behind you (0 = off)\n\
              FollowDistance = {}\n\
+             ; allies (summon-sign NPCs such as Millicent, Nepheli...) follow you and fight as spirit ashes do\n\
+             BuddyAi = {}\n\
+             ; damage they take, % of the game's (100 = as the game, 0 = none, 200 = double)\n\
+             DamageTaken = {}\n\
+             ; experimental: a spawned boss shows the game's boss health bar while it lives\n\
+             BossBar = {}\n\
+             ; spawned characters only: their dead bodies stay where they fell, frozen, without their death fade playing again\n\
+             ; (use it with NativeTweaks' Keep bodies); 0 = the game's own death, they fade away\n\
+             SpawnedBodiesStay = {}\n\
+             ; SpEffect applied when they appear (0 = none): the game's NG+ scaling rows\n\
+             ; (7400, 7410 ... 7680) multiply health and attack; the talk menu shows how much\n\
+             Scaling = {}\n\
+             ; size, % (looks only: their hits stay the game's)\n\
+             Size = {}\n\
+             \n\
+             [Fights]\n\
+             ; group of the next spawns: None, A, B\n\
+             Group = {}\n\
+             ; Off, AagainstB (both against you), AwithYou, Everyone (everyone against everyone)\n\
+             Fight = {}\n\
              \n\
              [Remove]\n\
              ; removed characters are destroyed 1 s later, freeing their slot (0 = only hidden)\n\
@@ -431,6 +592,8 @@ impl Config {
              ; 1 = Ctrl+Shift+F7 writes memory dumps to dumps\\, and the full catalogue of\n\
              ; NpcParam rows is written next to the DLL (NpcSpawner-catalog.tsv).\n\
              Research = {}\n\
+             ; tests: the debug creator's enemy type for human (c0000) spawns, -1 = automatic (1)\n\
+             HumanEnemyType = {}\n\
              \n\
              {}",
             self.npc_param_id,
@@ -448,6 +611,19 @@ impl Config {
             b(self.side_change_respawn),
             self.neutral_team,
             self.follow_distance,
+            b(self.buddy_ai),
+            self.damage_taken,
+            b(self.boss_bar),
+            b(self.keep_bodies),
+            self.scaling,
+            self.size,
+            ["None", "A", "B"][self.group.min(2) as usize],
+            match self.fight {
+                Fight::Off => "Off",
+                Fight::AgainstEachOther => "AagainstB",
+                Fight::AWithYou => "AwithYou",
+                Fight::Everyone => "Everyone",
+            },
             b(self.destroy_removed),
             self.max_active,
             self.update_near,
@@ -455,6 +631,7 @@ impl Config {
             b(self.own_tab),
             b(self.search_all),
             b(self.research),
+            self.human_enemy_type,
             self.hotkeys_ini(),
         )
     }
@@ -541,7 +718,8 @@ mod tests {
 
     #[test]
     fn team_cycle_and_neutral() {
-        assert_eq!(Team::AsSpawned.next().next().next(), Team::AsSpawned);
+        assert_eq!(Team::AsSpawned.next().next(), Team::Raw(TEAM_ENEMY));
+        assert_eq!(Team::AsSpawned.next().next().next().next(), Team::AsSpawned);
         let (c, w) = Config::parse("Team = Neutral\n");
         assert!(w.is_empty());
         assert_eq!(c.team, Team::Neutral);

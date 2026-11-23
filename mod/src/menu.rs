@@ -22,6 +22,7 @@ use windows::{
 use crate::{
     config::{AiMode, Config, Formation, Placement, Team},
     erui::{self, Api, Utf16View},
+    lang::tr,
     log,
 };
 
@@ -73,7 +74,7 @@ static HITS: Mutex<Vec<crate::catalog::Hit>> = Mutex::new(Vec::new());
 /// Text of the last name search (searched again when the filter changes).
 static QUERY: Mutex<String> = Mutex::new(String::new());
 const RESULT_SLOTS: usize = 64;
-/// Type, area and zone chosen in Search filters (`all` comes from the settings).
+/// Type, area and zone chosen in What to spawn (`all` comes from the settings).
 static FILTER: Mutex<crate::catalog::Filter> =
     Mutex::new(crate::catalog::Filter { all: false, kind: None, area: None, zone: None });
 /// Zone slider positions: 0 = every zone shown, then these zones.
@@ -92,12 +93,14 @@ pub fn search_hits() -> Vec<crate::catalog::Hit> {
 
 /// Chooses an NpcParam id for spawning (search result or dialog pick), with
 /// its AI (0 = the id's own), and shows them in the tab's Advanced rows.
-pub fn choose(id: u32, think: u32, label: &str) {
+pub fn choose(id: u32, think: u32, side: Team, label: &str) {
     edit_settings(crate::load_config_pub, |c| {
         c.npc_param_id = id as i32;
         c.chr_id = 0;
         c.think_id = think as i32;
         c.chara_init_id = -1;
+        // The variant's side (Ally, Enemy, NPC...): its Side setting.
+        c.team = side;
     });
     if let Some(m) = MENU.get() {
         if let Some(set) = m.api.set_text_input_value {
@@ -125,9 +128,9 @@ fn run_search(text: &str) {
     }
     match hits.first() {
         Some(h) => {
-            let (id, think, label) = (h.id, h.think, h.label.clone());
+            let (id, think, side, label) = (h.id, h.think, h.side, h.label.clone());
             *HITS.lock().unwrap_or_else(|e| e.into_inner()) = hits;
-            choose(id, think, &label);
+            choose(id, think, side, &label);
         }
         None => {
             HITS.lock().unwrap_or_else(|e| e.into_inner()).clear();
@@ -296,7 +299,7 @@ const PLACEMENTS: [Placement; 5] =
     [Placement::Front, Placement::Player, Placement::Target, Placement::Saved, Placement::Random];
 const FORMATIONS: [Formation; 3] = [Formation::Line, Formation::Circle, Formation::Grid];
 const AIS: [AiMode; 3] = [AiMode::Active, AiMode::Paused, AiMode::Still];
-const TEAMS: [Team; 3] = [Team::AsSpawned, Team::Ally, Team::Neutral];
+const TEAMS: [Team; 4] = [Team::AsSpawned, Team::Ally, Team::Raw(crate::config::TEAM_ENEMY), Team::Neutral];
 
 const C_PLACEMENT: usize = 1;
 const C_FORMATION: usize = 2;
@@ -318,6 +321,8 @@ const N_HP: usize = 22;
 const N_MAX_SPAWNED: usize = 23;
 const N_MAX_ACTIVE: usize = 24;
 const N_FOLLOW: usize = 25;
+const N_DAMAGE: usize = 26;
+const N_SIZE: usize = 27;
 const X_NPC: usize = 30;
 const X_THINK: usize = 31;
 const X_CHR: usize = 32;
@@ -329,6 +334,9 @@ const X_SELECTED: usize = 36;
 /// Status display (changes are replaced by the status).
 const X_STATUS: usize = 37;
 const T_HOTKEYS: usize = 14;
+const T_BUDDY: usize = 15;
+const T_BOSS_BAR: usize = 16;
+const T_KEEP_BODIES: usize = 17;
 /// Text boxes of the hotkeys: X_HOTKEY + hotkeys::ACTIONS index.
 const X_HOTKEY: usize = 60;
 
@@ -389,6 +397,9 @@ extern "C" fn on_toggle(user_data: *mut c_void, value: u8) {
         T_INFINITE => edit(|c| c.infinite_hp = on),
         T_INVULNERABLE => edit(|c| c.invulnerable = on),
         T_DESTROY => edit(|c| c.destroy_removed = on),
+        T_BUDDY => edit(|c| c.buddy_ai = on),
+        T_BOSS_BAR => edit(|c| c.boss_bar = on),
+        T_KEEP_BODIES => edit(|c| c.keep_bodies = on),
         T_HOTKEYS => {
             edit(|c| c.hotkeys_on = on);
             crate::save_hotkeys();
@@ -406,6 +417,8 @@ extern "C" fn on_numeric(user_data: *mut c_void, ctx: *const erui::NumericSlider
         N_HP => edit(|c| c.hp_percent = v.clamp(1, 100) as u32),
         N_MAX_SPAWNED => edit(|c| c.max_spawned = v.clamp(1, 76) as u32),
         N_FOLLOW => edit(|c| c.follow_distance = v.clamp(0, 100) as f32),
+        N_DAMAGE => edit(|c| c.damage_taken = v.clamp(0, 400) as u32),
+        N_SIZE => edit(|c| c.size = v.clamp(25, 300) as u32),
         N_MAX_ACTIVE => {
             edit(|c| c.max_active = v.clamp(0, 500) as i32);
             push(MenuAction::ApplyLimits);
@@ -502,7 +515,7 @@ extern "C" fn on_custom(user_data: *mut c_void, ctx: *const erui::CustomSliderCh
     };
     if let Some(h) = hit {
         result_help(Some(&h), n);
-        choose(h.id, h.think, &h.label);
+        choose(h.id, h.think, h.side, &h.label);
     }
 }
 
@@ -577,7 +590,7 @@ impl Builder<'_> {
     }
 
     fn button(&mut self, label: &str, help: &str, id: usize) -> erui::RowHandle {
-        let (l, h) = (erui::w(label), erui::w(help));
+        let (l, h) = (erui::w(tr(label)), erui::w(tr(help)));
         let d = erui::ButtonDesc {
             size: size_of::<erui::ButtonDesc>() as u32,
             flags: 0,
@@ -595,7 +608,7 @@ impl Builder<'_> {
     }
 
     fn toggle(&mut self, label: &str, help: &str, id: usize, on: bool) -> erui::RowHandle {
-        let (l, h) = (erui::w(label), erui::w(help));
+        let (l, h) = (erui::w(tr(label)), erui::w(tr(help)));
         let d = erui::ToggleDesc {
             size: size_of::<erui::ToggleDesc>() as u32,
             flags: 0,
@@ -614,8 +627,8 @@ impl Builder<'_> {
     }
 
     fn choice(&mut self, label: &str, help: &str, id: usize, options: &[&str], initial: usize) {
-        let (l, h) = (erui::w(label), erui::w(help));
-        let texts: Vec<Vec<u16>> = options.iter().map(|o| erui::w(o)).collect();
+        let (l, h) = (erui::w(tr(label)), erui::w(tr(help)));
+        let texts: Vec<Vec<u16>> = options.iter().map(|o| erui::w(tr(o))).collect();
         let views: Vec<Utf16View> = texts.iter().map(|t| Utf16View::new(t)).collect();
         let d = erui::ChoiceDesc {
             size: size_of::<erui::ChoiceDesc>() as u32,
@@ -636,7 +649,7 @@ impl Builder<'_> {
 
     #[allow(clippy::too_many_arguments)]
     fn numeric(&mut self, label: &str, help: &str, id: usize, min: i64, max: i64, step: i64, initial: i64, suffix: &str) {
-        let (l, h, s) = (erui::w(label), erui::w(help), erui::w(suffix));
+        let (l, h, s) = (erui::w(tr(label)), erui::w(tr(help)), erui::w(tr(suffix)));
         let d = erui::NumericSliderDesc {
             size: size_of::<erui::NumericSliderDesc>() as u32,
             flags: 0,
@@ -664,8 +677,8 @@ impl Builder<'_> {
     }
 
     fn custom_ex(&mut self, label: &str, help: &str, id: usize, values: &[&str], enabled: bool) -> erui::RowHandle {
-        let (l, h) = (erui::w(label), erui::w(help));
-        let texts: Vec<Vec<u16>> = values.iter().map(|v| erui::w(v)).collect();
+        let (l, h) = (erui::w(tr(label)), erui::w(tr(help)));
+        let texts: Vec<Vec<u16>> = values.iter().map(|v| erui::w(tr(v))).collect();
         let views: Vec<Utf16View> = texts.iter().map(|t| Utf16View::new(t)).collect();
         let d = erui::CustomSliderDesc {
             size: size_of::<erui::CustomSliderDesc>() as u32,
@@ -699,7 +712,7 @@ impl Builder<'_> {
         placeholder: &str,
         max_len: u32,
     ) -> erui::RowHandle {
-        let (l, h, i, p) = (erui::w(label), erui::w(help), erui::w(initial), erui::w(placeholder));
+        let (l, h, i, p) = (erui::w(tr(label)), erui::w(tr(help)), erui::w(initial), erui::w(tr(placeholder)));
         let d = erui::TextInputDesc {
             size: size_of::<erui::TextInputDesc>() as u32,
             flags: 0,
@@ -719,7 +732,7 @@ impl Builder<'_> {
     }
 
     fn submenu(&mut self, label: &str, help: &str, title: &str) -> erui::PageHandle {
-        let (l, h, t) = (erui::w(label), erui::w(help), erui::w(title));
+        let (l, h, t) = (erui::w(tr(label)), erui::w(tr(help)), erui::w(tr(title)));
         let d = erui::SubmenuDesc {
             size: size_of::<erui::SubmenuDesc>() as u32,
             flags: 0,
@@ -743,30 +756,52 @@ fn id_text(v: i32, none: i32) -> String {
 
 /// Connects to ERNativeUI and registers the tab (from a worker thread).
 pub fn register(module: HMODULE, initial: Config) {
-    let Some(api) = connect() else { return };
+    register_inner(module, initial, None);
+}
+
+/// Built into NativeTweaks (feature `builtin`) with its pages inside
+/// NativeTweaks' own provider: a "NPC Spawner" submenu on `parent` (right
+/// after Vanilla Settings), built with `provider` for every row. Nothing is
+/// registered or committed here: NativeTweaks commits its provider. False when
+/// the menu could not be built (then nothing of it should be shown).
+pub fn add_pages(provider: erui::ProviderHandle, parent: erui::PageHandle, initial: Config) -> bool {
+    register_inner(HMODULE(std::ptr::null_mut()), initial, Some((provider, parent)))
+}
+
+fn register_inner(module: HMODULE, initial: Config, hosted: Option<(erui::ProviderHandle, erui::PageHandle)>) -> bool {
+    let Some(api) = connect() else { return false };
+    crate::lang::load(crate::dll_dir(), &erui::GameLanguageInfo::query(&api));
     crate::talk::register();
+    // A hosted menu is part of NativeTweaks' provider: never aborted here.
+    let abort = |p: erui::ProviderHandle| {
+        if hosted.is_none() {
+            (api.abort_provider.unwrap())(p);
+        }
+    };
     let caps = api.capabilities;
-    let own_tab = initial.own_tab;
+    let own_tab = initial.own_tab && hosted.is_none();
     let needed = (if own_tab { erui::CAP_CUSTOM_TABS } else { 0 })
         | erui::CAP_NUMERIC_SLIDER
         | erui::CAP_CUSTOM_SLIDER
         | erui::CAP_TEXT_INPUT;
-    let fns_ok = api.register_provider.is_some()
+    let fns_ok = (hosted.is_some() || api.register_provider.is_some())
         && api.add_button.is_some()
         && api.add_toggle.is_some()
         && api.add_inline_choice.is_some()
         && api.add_submenu.is_some()
-        && api.commit_provider.is_some()
-        && api.abort_provider.is_some()
+        && (hosted.is_some() || (api.commit_provider.is_some() && api.abort_provider.is_some()))
         && api.add_text_input.is_some()
         && api.add_numeric_slider.is_some()
         && api.add_custom_slider.is_some()
         && (!own_tab || api.add_tab.is_some());
     if caps & needed != needed || !fns_ok {
         log(format!("menu: ERNativeUI lacks custom tabs / numeric sliders / text input (caps {caps:#x})"));
-        return;
+        return false;
     }
 
+    let (provider, root) = if let Some(h) = hosted {
+        h
+    } else {
     let name = erui::w("NPC Spawner");
     let pd = erui::ProviderDesc {
         size: size_of::<erui::ProviderDesc>() as u32,
@@ -789,8 +824,10 @@ pub fn register(module: HMODULE, initial: Config) {
                 ""
             }
         ));
-        return;
+        return false;
     }
+    (provider, root)
+    };
 
     let tab = if own_tab {
         let pixels = icon();
@@ -817,8 +854,8 @@ pub fn register(module: HMODULE, initial: Config) {
         let r = (api.add_tab.unwrap())(provider, &td, &mut tab);
         if r != erui::OK {
             log(format!("menu: add_tab failed ({r})"));
-            (api.abort_provider.unwrap())(provider);
-            return;
+            abort(provider);
+            return false;
         }
         tab
     } else {
@@ -831,8 +868,8 @@ pub fn register(module: HMODULE, initial: Config) {
         );
         if let Some(e) = b.failed {
             log(format!("menu: entry failed ({e})"));
-            (api.abort_provider.unwrap())(provider);
-            return;
+            abort(provider);
+            return false;
         }
         page
     };
@@ -854,7 +891,7 @@ pub fn register(module: HMODULE, initial: Config) {
     );
     b.text(
         "Search by name",
-        "Type part of a name (any language of the game, or English): the first match is chosen; pick another one below. Empty: everything the Search filters allow.",
+        "Type part of a name (any language of the game, or English): the first match is chosen; pick another one below. Empty: everything the filters of What to spawn allow.",
         X_SEARCH,
         "",
         "e.g. Margit",
@@ -876,31 +913,20 @@ pub fn register(module: HMODULE, initial: Config) {
         "",
         erui::TEXT_INPUT_MAX_LENGTH,
     );
-    // Main page: what every test uses. The rest is in three submenus.
+    // Main page: spawning and removing. The settings are in submenus, in the
+    // same order as the talk menu's pages: what to spawn, where and how many,
+    // side and behaviour, health and damage, hotkeys, advanced.
     b.button("Spawn", "Spawn the selected character with the current settings.", 40);
-    b.numeric("How many", "Characters per spawn.", N_COUNT, 1, 20, 1, c.count as i64, "");
-    b.choice(
-        "Side",
-        "Hostile, on your side (the spirit-ash team) or Neutral (does not fight you; team from NeutralTeam in the INI). For a dummy you can hit, Hostile with AI Still is the sure way. Changing it also changes the characters already spawned: they appear again in place, so they forget you as a target.",
-        C_TEAM,
-        &["Hostile", "Ally", "Neutral"],
-        TEAMS.iter().position(|t| *t == c.team).unwrap_or(0),
-    );
-    b.choice(
-        "AI",
-        "Active, Paused (frozen entirely) or Still (animated, but does not move or attack). Also applies to the characters already spawned.",
-        C_AI,
-        &["Active", "Paused", "Still"],
-        AIS.iter().position(|a| *a == c.ai).unwrap_or(0),
-    );
+    b.button("Spawn the last one again", "Same character and settings as the last spawn, at your current position.", 41);
+    b.button("Remove the last one", "Removes the most recent character.", 44);
     b.button("Reset all", "Heal the living characters and move them back; the dead ones spawn again.", 43);
     b.button("Remove all", "Removes every spawned character.", 45);
 
     let root = b.page;
     let filters = b.submenu(
-        "Search filters",
-        "Narrow the search by type of character and by the zone of the game's maps where it is placed. With the name empty, Result lists everything they allow.",
-        "Search filters",
+        "What to spawn",
+        "Narrow the search by type of character and by the zone of the game's maps where it is placed, and choose how the lists show characters. With the name empty, Result lists everything the filters allow.",
+        "What to spawn",
     );
     b.page = filters;
     let mut types = vec!["All types"];
@@ -935,19 +961,16 @@ pub fn register(module: HMODULE, initial: Config) {
     );
     b.choice(
         "Show",
-        "One per character: a row per name and model (the one placed in the maps first), without unnamed rows, dummies, corpses and characters that do not fight. Every row: all 7000 NpcParam rows, area variants included.",
+        "Each character as boss, enemy, ally, NPC: every character once per way to spawn it ([boss], [enemy] or [invader], [ally], [NPC]; choosing one sets Side), without unnamed rows, dummies, corpses and the game's invisible stand-ins. Every row: all 7000 rows of the game, area variants included.",
         C_SHOW,
-        &["One per character", "Every row"],
+        &["Each character as boss, enemy, ally, NPC", "Every row"],
         c.search_all as usize,
     );
 
     b.page = root;
-    let spawn = b.submenu(
-        "Spawn options",
-        "Where and how characters appear, their health, and the last one.",
-        "Spawn options",
-    );
-    b.page = spawn;
+    let place = b.submenu("Where and how many", "How many characters appear, where, and how they are laid out.", "Where and how many");
+    b.page = place;
+    b.numeric("How many", "Characters per spawn.", N_COUNT, 1, 20, 1, c.count as i64, "");
     b.choice(
         "Where",
         "In front of you, on you, on your lock-on target, on the saved point, or at random points around you.",
@@ -963,13 +986,35 @@ pub fn register(module: HMODULE, initial: Config) {
         &["Line", "Circle", "Grid"],
         FORMATIONS.iter().position(|f| *f == c.formation).unwrap_or(0),
     );
-    b.toggle("Face me", "Spawned characters turn towards you.", T_FACE, c.face_player);
-    b.numeric("Health at spawn", "Percentage of the character's maximum health.", N_HP, 10, 100, 10, c.hp_percent as i64, " %");
-    b.toggle("Infinite health", "Health is refilled when it drops to 10 %.", T_INFINITE, c.infinite_hp);
-    b.toggle("Invulnerable", "Spawned characters take no damage.", T_INVULNERABLE, c.invulnerable);
+    b.toggle("Turn towards me", "Spawned characters face you when they appear.", T_FACE, c.face_player);
+    b.button("Save my position as the spawn point", "Your position becomes the Saved point (Where: Saved point).", 42);
+
+    b.page = root;
+    let behaviour = b.submenu("Side and behaviour", "Whose side they are on, their AI, and allies following you.", "Side and behaviour");
+    b.page = behaviour;
+    b.choice(
+        "Side",
+        "As in the game (its own side), on your side (the spirit-ash team), Enemy (fights you and your allies) or Neutral NPC (does not fight you; team from NeutralTeam in the INI). Any character can be any of them. For a dummy you can hit, Enemy with AI Still is the sure way. Changing it also changes the characters already spawned: they appear again in place, so they forget you as a target.",
+        C_TEAM,
+        &["As in the game", "Ally", "Enemy", "Neutral NPC"],
+        TEAMS.iter().position(|t| *t == c.team).unwrap_or(0),
+    );
+    b.choice(
+        "AI",
+        "Active, Paused (frozen entirely) or Still (animated, but does not move or attack). Also applies to the characters already spawned.",
+        C_AI,
+        &["Active", "Paused", "Still"],
+        AIS.iter().position(|a| *a == c.ai).unwrap_or(0),
+    );
+    b.toggle(
+        "Allies follow you and fight like spirit ashes",
+        "A summon-sign NPC (Millicent, Nepheli...) spawns as its summon, with its own AI, as one of the game's companions: it walks after you and fights for you. A human with no fighting version put on your side fights with a human spirit ash's AI. Off: an ally row spawns as its invader version on your side (it fights, but does not follow). Spawn them after changing it.",
+        T_BUDDY,
+        c.buddy_ai,
+    );
     b.numeric(
-        "Allies follow me",
-        "An ally (Side: Ally, AI: Active) left farther than this for 4 s is brought behind you. They do not walk after you. 0 = off: allies stay where they are.",
+        "Allies left behind catch up",
+        "An ally (Side: Ally, AI: Active) farther than this for 4 s is moved behind you, only while it is behind you and out of sight. 0 = off.",
         N_FOLLOW,
         0,
         60,
@@ -977,9 +1022,54 @@ pub fn register(module: HMODULE, initial: Config) {
         c.follow_distance as i64,
         " m",
     );
-    b.button("Save the spawn point here", "Your position becomes the Saved point (Where: Saved point).", 42);
-    b.button("Spawn the last one again", "Same character and settings as the last spawn, at your current position.", 41);
-    b.button("Remove the last one", "Removes the most recent character.", 44);
+
+    b.page = root;
+    let health = b.submenu("Health and damage", "Their health when they appear, how much damage they take, their NG+ scaling and size.", "Health and damage");
+    b.page = health;
+    b.numeric("Health at spawn", "Percentage of the character's maximum health.", N_HP, 10, 100, 10, c.hp_percent as i64, " %");
+    b.toggle("Infinite health", "Health is refilled when it drops to 10 %.", T_INFINITE, c.infinite_hp);
+    b.toggle("Invulnerable", "Spawned characters take no damage.", T_INVULNERABLE, c.invulnerable);
+    b.numeric(
+        "Damage they take",
+        "Percentage of the damage the game gives them (100 = as the game, 0 = none, 200 = double).",
+        N_DAMAGE,
+        0,
+        400,
+        25,
+        c.damage_taken.min(400) as i64,
+        " %",
+    );
+    b.numeric("Size", "Their size, looks only: their hits stay the game's.", N_SIZE, 25, 300, 25, c.size.clamp(25, 300) as i64, " %");
+    b.toggle(
+        "Boss health bar for bosses",
+        "Experimental: a spawned boss ([boss]) shows the game's boss health bar while it lives (the game has 3).",
+        T_BOSS_BAR,
+        c.boss_bar,
+    );
+    b.toggle(
+        "Spawned bodies stay",
+        "Only for the characters NPC Spawner spawns (NativeTweaks' Keep bodies is for every other one). A dead spawned character's body stays where it fell, frozen, with the parts it had alive, and its death fade does not play again and again. Use it with NativeTweaks' Keep bodies. Off: the game's own death, they fade away.",
+        T_KEEP_BODIES,
+        c.keep_bodies,
+    );
+
+    b.page = root;
+    let keys = b.submenu(
+        "Hotkeys",
+        "Your own keys for each action, with Ctrl, Shift and / or Alt or none: Ctrl+F6, Shift+K, Alt+Num5, F9, Mouse4. None = no hotkey. They apply at once; Save these settings keeps them.",
+        "Hotkeys",
+    );
+    b.page = keys;
+    let hotkeys_toggle = b.toggle("Hotkeys on", "Off: no hotkey does anything (the menus still work).", T_HOTKEYS, c.hotkeys_on);
+    let mut hotkey_rows = [0; crate::hotkeys::COUNT];
+    for (i, (_, label)) in crate::hotkeys::ACTIONS.iter().enumerate() {
+        let help = if i == crate::hotkeys::TALK_MENU {
+            "Opens the talk menu. With NativeTweaks r157 or later it does nothing: NPC Spawner is in NativeTweaks' talk menu (F11)."
+        } else {
+            "Type the keys, e.g. Ctrl+F6, Shift+K, F9, Mouse4, or None. The talk menu can also assign them by pressing them."
+        };
+        hotkey_rows[i] = b.text_len(label, help, X_HOTKEY + i, &c.hotkeys[i].name(), "None", 24);
+    }
 
     b.page = root;
     let adv = b.submenu(
@@ -1003,7 +1093,7 @@ pub fn register(module: HMODULE, initial: Config) {
         "automatic",
     );
     b.text("Model (cXXXX)", "Empty or 0: from the NpcParam ID.", X_CHR, &id_text(c.chr_id, 0), "automatic");
-    b.text("CharaInitParam ID", "Equipment and look of human NPCs. Empty: none.", X_INIT, &id_text(c.chara_init_id, -1), "none");
+    b.text("CharaInitParam ID", "Equipment and look of human NPCs. Empty: as the game's maps give it (the talk menu's Looks picks another).", X_INIT, &id_text(c.chara_init_id, -1), "automatic");
     b.numeric("Most spawned at once", "Spawning stops at this number (the debug character set holds 76).", N_MAX_SPAWNED, 1, 76, 1, c.max_spawned as i64, "");
     b.numeric(
         "Active character limit",
@@ -1022,24 +1112,6 @@ pub fn register(module: HMODULE, initial: Config) {
         c.destroy_removed,
     );
     b.button("Save these settings", "Writes the current settings to NpcSpawner.ini as the defaults.", 46);
-
-    b.page = root;
-    let keys = b.submenu(
-        "Hotkeys",
-        "Your own keys for each action, with Ctrl, Shift and / or Alt or none: Ctrl+F6, Shift+K, Alt+Num5, F9, Mouse4. None = no hotkey. They apply at once; Save these settings keeps them.",
-        "Hotkeys",
-    );
-    b.page = keys;
-    let hotkeys_toggle = b.toggle("Hotkeys on", "Off: no hotkey does anything (the menus still work).", T_HOTKEYS, c.hotkeys_on);
-    let mut hotkey_rows = [0; crate::hotkeys::COUNT];
-    for (i, (_, label)) in crate::hotkeys::ACTIONS.iter().enumerate() {
-        let help = if i == crate::hotkeys::TALK_MENU {
-            "Opens the talk menu. With NativeTweaks r157 or later it does nothing: NPC Spawner is in NativeTweaks' talk menu (F11)."
-        } else {
-            "Type the keys, e.g. Ctrl+F6, Shift+K, F9, Mouse4, or None. The talk menu can also assign them by pressing them."
-        };
-        hotkey_rows[i] = b.text_len(label, help, X_HOTKEY + i, &c.hotkeys[i].name(), "None", 24);
-    }
 
     // Display rows: read-only with a fork that has it (else typed text is
     // replaced by the value at once, in on_text).
@@ -1060,15 +1132,15 @@ pub fn register(module: HMODULE, initial: Config) {
 
     if let Some(e) = b.failed {
         log(format!("menu: building the tab failed ({e})"));
-        (api.abort_provider.unwrap())(provider);
-        return;
+        abort(provider);
+        return false;
     }
     *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(initial);
-    let r = (api.commit_provider.unwrap())(provider);
+    let r = if hosted.is_some() { erui::OK } else { (api.commit_provider.unwrap())(provider) };
     if r != erui::OK {
         *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = None;
         log(format!("menu: commit failed ({r})"));
-        return;
+        return false;
     }
     let set_row_text = unsafe { GetModuleHandleW(w!("ERNativeUI.dll")) }
         .ok()
@@ -1076,7 +1148,13 @@ pub fn register(module: HMODULE, initial: Config) {
         .map(|f| unsafe { std::mem::transmute::<_, erui::SetRowTextFn>(f) });
     log(format!(
         "menu: registered as {} (live status {})",
-        if own_tab { "its own System tab" } else { "an entry in Mod Settings" },
+        if hosted.is_some() {
+            "a submenu of NativeTweaks' list"
+        } else if own_tab {
+            "its own System tab"
+        } else {
+            "an entry in Mod Settings"
+        },
         if set_row_text.is_some() { "on" } else { "off: official ERNativeUI" }
     ));
     let set_slider_values = unsafe { GetModuleHandleW(w!("ERNativeUI.dll")) }
@@ -1098,6 +1176,7 @@ pub fn register(module: HMODULE, initial: Config) {
         hotkeys_toggle,
         hotkey_rows,
     });
+    true
 }
 
 /// Shows the hotkeys in use in the tab's rows (after a change from the

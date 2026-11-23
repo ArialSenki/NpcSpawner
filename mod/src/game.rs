@@ -104,6 +104,13 @@ pub fn find_creator(world: &WorldChrMan) -> usize {
 }
 
 pub struct SpawnArgs {
+    /// The debug creator's enemy type (-1 = leave it).
+    /// The debug creator's enemy type: 0 makes an EnemyIns, anything else a
+    /// PlayerIns (what human NPCs and invaders are). -1 = leave it.
+    pub enemy_type: i32,
+    /// The debug creator's manipulator type: 5 the AI; 7, a debug controller
+    /// that mirrors the player's moves (PlayerIns only). -1 = leave it.
+    pub manipulator: i32,
     pub chr_id: i32,
     pub npc_param_id: i32,
     pub think_id: i32,
@@ -125,6 +132,33 @@ pub fn request_spawn(creator: &mut CSDebugChrCreator, a: &SpawnArgs) {
     d.event_entity_id = 0;
     d.talk_id = 0;
     d.spawn_position = F32Vector4(a.pos[0], a.pos[1], a.pos[2], 0.0);
+    // Fields the SDK keeps private, found from the public ones next to them:
+    // enemy type (u8) 4 bytes before the CharaInitParam, the manipulator type
+    // after it, the spawn scale (4 floats) 0x10 before the NpcParam id.
+    let base = d as *mut eldenring::cs::CSDebugChrCreatorInitData as usize;
+    let init_off = std::mem::offset_of!(eldenring::cs::CSDebugChrCreatorInitData, chara_init_param_id);
+    let npc_off = std::mem::offset_of!(eldenring::cs::CSDebugChrCreatorInitData, npc_param_id);
+    unsafe {
+        let enemy_type = (base + init_off - 4) as *mut u8;
+        let manip_ptr = (base + init_off + 4) as *mut u32;
+        let manip_before = *manip_ptr;
+        if a.manipulator >= 0 {
+            *manip_ptr = a.manipulator as u32;
+        }
+        let manipulator = format!("{manip_before} -> {}", *manip_ptr);
+        let scale = *((base + npc_off - 0x10) as *const [f32; 4]);
+        let before = *enemy_type;
+        if a.enemy_type >= 0 {
+            *enemy_type = a.enemy_type as u8;
+        }
+        log(format!(
+            "creator: c{:04} npc {} init {}: enemy type {before} -> {}, manipulator type {manipulator}, scale {scale:?}",
+            a.chr_id,
+            a.npc_param_id,
+            a.chara_init_id,
+            *enemy_type
+        ));
+    }
     creator.spawn = true;
 }
 

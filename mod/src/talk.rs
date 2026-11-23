@@ -66,8 +66,10 @@ pub struct Snapshot {
     pub spawned: usize,
     pub recent: Vec<Template>,
     pub has_last: bool,
+    pub rows: Vec<crate::arena::SpawnedRow>,
 }
-pub static SNAPSHOT: Mutex<Snapshot> = Mutex::new(Snapshot { spawned: 0, recent: Vec::new(), has_last: false });
+pub static SNAPSHOT: Mutex<Snapshot> =
+    Mutex::new(Snapshot { spawned: 0, recent: Vec::new(), has_last: false, rows: Vec::new() });
 
 /// True when NPC Spawner's row is in the host's talk menu.
 pub fn registered() -> bool {
@@ -236,13 +238,13 @@ unsafe extern "C" fn build(_: *mut c_void, menu: Menu, page: u32) {
     }
 }
 
-fn build_inner(menu: Menu, page: u32) {
-    let Some(h) = host() else { return };
+/// The rows a page shows now (without the host's own Back / Leave).
+fn page_rows(page: Page) -> Vec<(Choice, String)> {
     let cfg = crate::current_config_pub();
     let hits: Vec<String> = crate::menu::search_hits().iter().map(|h| h.label.clone()).collect();
-    let (spawned, recent, has_last) = {
+    let (spawned, recent, has_last, spawned_rows) = {
         let s = SNAPSHOT.lock().unwrap_or_else(|e| e.into_inner());
-        (s.spawned, s.recent.clone(), s.has_last)
+        (s.spawned, s.recent.clone(), s.has_last, s.rows.clone())
     };
     let v = dialog::View {
         cfg: &cfg,
@@ -251,14 +253,49 @@ fn build_inner(menu: Menu, page: u32) {
         hits: &hits,
         has_last,
         describe: &crate::describe_pub,
+        rows: &spawned_rows,
+        favorites: &crate::presets::favorites(),
+        scalings: &crate::catalog::scaling_rows(),
+        presets: &crate::presets::presets().into_iter().map(|p| p.name).collect::<Vec<_>>(),
     };
-    let rows: Vec<(Choice, String)> = dialog::Dialog::rows(page_to_build(page), &v)
+    dialog::Dialog::rows(page, &v)
         .into_iter()
         .filter(|(c, _)| !matches!(c, Choice::Back | Choice::Leave))
         .take(63)
-        .collect();
+        .collect()
+}
+
+/// A row's text as the talk menu can show it: game names can hold line
+/// breaks or other control characters (boss bar names come from the game's
+/// texts as they are), and the host keeps 159 UTF-16 units per row, cutting
+/// a character in two when it falls there. One line, at most ROW_MAX units,
+/// cut between characters.
+const ROW_MAX: usize = 150;
+
+fn row_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut units = 0;
+    for ch in text.chars() {
+        let ch = if ch.is_control() { ' ' } else { ch };
+        if units + ch.len_utf16() > ROW_MAX {
+            break;
+        }
+        units += ch.len_utf16();
+        out.push(ch);
+    }
+    out
+}
+
+fn build_inner(menu: Menu, page: u32) {
+    let Some(h) = host() else { return };
+    // Before and after: a page that never finishes building shows in the log.
+    let shown = page_to_build(page);
+    log(format!("talk: building {shown:?}"));
+    let t = std::time::Instant::now();
+    let rows = page_rows(shown);
+    log(format!("talk: {shown:?} built, {} rows in {} ms", rows.len(), t.elapsed().as_millis()));
     for (i, (_, text)) in rows.iter().enumerate() {
-        let t = erui::w(text);
+        let t = erui::w(&row_text(&crate::lang::tr_row(text)));
         let view = Utf16View::new(&t);
         unsafe { (h.add_row)(menu, i as u32, &view) };
     }
@@ -288,6 +325,50 @@ fn choose_inner(menu: Menu, page: u32, row: u32) {
     if crate::is_world_choice(choice) {
         QUEUE.lock().unwrap_or_else(|e| e.into_inner()).push(choice);
     }
+    // The page is built again at once, before the frame task runs the
+    // action (and a spawn takes a few frames more): show its result already.
+    match choice {
+        Choice::Spawn | Choice::Repeat | Choice::PresetSpawn(_) => {
+            let cfg = crate::current_config_pub();
+            let mut s = SNAPSHOT.lock().unwrap_or_else(|e| e.into_inner());
+            let room = (cfg.max_spawned as usize).saturating_sub(s.spawned);
+            s.spawned += (cfg.count as usize).min(room);
+            s.has_last = true;
+        }
+        Choice::RemoveAll => {
+            let mut s = SNAPSHOT.lock().unwrap_or_else(|e| e.into_inner());
+            s.spawned = 0;
+            s.rows.clear();
+        }
+        Choice::RemoveLast => {
+            let mut s = SNAPSHOT.lock().unwrap_or_else(|e| e.into_inner());
+            s.rows.pop();
+            s.spawned = s.spawned.saturating_sub(1);
+        }
+        _ => {}
+    }
+    if let Choice::One(id, act) = choice {
+        use crate::arena::OneAct;
+        let mut s = SNAPSHOT.lock().unwrap_or_else(|e| e.into_inner());
+        match act {
+            OneAct::NextAi => s.rows.iter_mut().filter(|r| r.id == id).for_each(|r| r.ai = r.ai.next()),
+            OneAct::NextGroup => s.rows.iter_mut().filter(|r| r.id == id).for_each(|r| r.group = crate::config::next_group(r.group)),
+            OneAct::Heal => s.rows.iter_mut().filter(|r| r.id == id && !r.dead).for_each(|r| r.hp = r.max_hp),
+            OneAct::Remove | OneAct::NextTeam => s.rows.retain(|r| r.id != id),
+            OneAct::TogglePart(n) => s
+                .rows
+                .iter_mut()
+                .filter(|r| r.id == id)
+                .for_each(|r| r.mask = r.mask.map(|m| m ^ (1 << (n as u32 & 31)))),
+            OneAct::ToggleEquip(n) => s
+                .rows
+                .iter_mut()
+                .filter(|r| r.id == id)
+                .for_each(|r| r.equip_off ^= 1 << (n as u16 & 15)),
+            OneAct::Bring | OneAct::Info => {}
+        }
+        s.spawned = s.rows.len();
+    }
     let from = page_of(page);
     let Some(to) = dialog::Dialog::next_page(from, choice) else {
         unsafe { (h.close)(menu) };
@@ -304,11 +385,19 @@ fn choose_inner(menu: Menu, page: u32, row: u32) {
             (Page::List(a, _), Page::List(b, _)) if a == b => {
                 (h.replace_page)(menu, page_id(to));
             }
-            (Page::Hotkey(_), Page::Hotkeys) => {
+            (Page::Hotkey(_), Page::Hotkeys)
+            | (Page::One(_), Page::Spawned)
+            | (Page::Parts(_), Page::One(_))
+            | (Page::Equip(_), Page::One(_))
+            | (Page::Preset(_), Page::Presets) => {
                 (h.back)(menu);
             }
             // A character was picked deep in the lists: back to the first page.
-            (_, Page::Main) if from != Page::Options => {
+            // A page one level below the first one: back to it.
+            (Page::Settings(_) | Page::Hotkeys | Page::Fight | Page::Spawned, Page::Main) => {
+                (h.back)(menu);
+            }
+            (_, Page::Main) if !matches!(from, Page::Settings(_)) => {
                 (h.close)(menu);
                 (h.open)(ENTRY.load(Ordering::Acquire));
             }
@@ -319,5 +408,18 @@ fn choose_inner(menu: Menu, page: u32, row: u32) {
                 (h.open_page)(menu, page_id(to));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod row_text_tests {
+    #[test]
+    fn row_text_is_one_short_line() {
+        assert_eq!(super::row_text("Malenia
+Blade	(1)"), "Malenia Blade (1)");
+        let long = "é".repeat(200);
+        assert_eq!(super::row_text(&long).encode_utf16().count(), super::ROW_MAX);
+        let astral = "😀".repeat(100);
+        assert!(super::row_text(&astral).encode_utf16().count() <= super::ROW_MAX);
     }
 }

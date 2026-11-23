@@ -23,6 +23,7 @@
 //! Log: NpcSpawner.log next to the DLL (MO2: overwrite\DLLs).
 
 pub mod arena;
+mod buddy;
 pub mod catalog;
 pub mod config;
 pub mod dialog;
@@ -30,7 +31,9 @@ pub mod erui;
 pub mod formation;
 pub mod game;
 pub mod hotkeys;
+pub mod lang;
 pub mod menu;
+pub mod presets;
 pub mod talk;
 pub mod texts;
 
@@ -50,7 +53,7 @@ use eldenring::{
 use fromsoftware_shared::{FromStatic, SharedTaskImpExt};
 use windows::Win32::{
     Foundation::HMODULE,
-    System::{LibraryLoader::GetModuleFileNameW, Threading::GetCurrentProcessId},
+    System::Threading::GetCurrentProcessId,
     UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId},
 };
 
@@ -97,6 +100,17 @@ pub fn settings_choice(choice: dialog::Choice, hits: &[catalog::Hit], recent: &[
         C::InfiniteHp => menu::edit_settings(ini, |c| c.infinite_hp = !c.infinite_hp),
         C::Invulnerable => menu::edit_settings(ini, |c| c.invulnerable = !c.invulnerable),
         C::Follow => menu::edit_settings(ini, |c| c.follow_distance = dialog::next_follow(c.follow_distance)),
+        C::BuddyAi => menu::edit_settings(ini, |c| c.buddy_ai = !c.buddy_ai),
+        C::DamageTaken => menu::edit_settings(ini, |c| c.damage_taken = dialog::next_damage_taken(c.damage_taken)),
+        C::BossBar => menu::edit_settings(ini, |c| c.boss_bar = !c.boss_bar),
+        C::KeepBodies => menu::edit_settings(ini, |c| c.keep_bodies = !c.keep_bodies),
+        C::Size => menu::edit_settings(ini, |c| c.size = dialog::next_size(c.size)),
+        C::Scaling => {
+            let rows = catalog::scaling_rows();
+            menu::edit_settings(ini, |c| c.scaling = dialog::next_scaling(c.scaling, &rows));
+        }
+        C::Group => menu::edit_settings(ini, |c| c.group = config::next_group(c.group)),
+        C::Fight => menu::edit_settings(ini, |c| c.fight = c.fight.next()),
         C::ShowAll => menu::edit_settings(ini, |c| c.search_all = !c.search_all),
         C::HotkeysOn => {
             menu::edit_settings(ini, |c| c.hotkeys_on = !c.hotkeys_on);
@@ -111,11 +125,46 @@ pub fn settings_choice(choice: dialog::Choice, hits: &[catalog::Hit], recent: &[
         }
         C::Unbind(i) => set_hotkey(i, hotkeys::Hotkey::NONE),
         C::Capture(i) => request_capture(i),
-        C::PickListed(id, think) => menu::choose(id, think, &describe_id(id)),
+        C::PickListed(id, think, side) => menu::choose(id, think, side, &describe_id(id)),
+        C::FavoriteToggle => {
+            let c = current_config();
+            if c.npc_param_id > 0 {
+                let id = c.npc_param_id as u32;
+                let added = presets::toggle_favorite(id, c.think_id.max(0) as u32);
+                let text = format!("{} {} the favourites", describe_id(id), if added { "added to" } else { "removed from" });
+                log(format!("favourites: {text}"));
+                menu::notice(text);
+            }
+        }
+        C::SavePreset => {
+            let c = current_config();
+            let what = if c.npc_param_id > 0 { describe_id(c.npc_param_id as u32) } else { "a copy of the nearest enemy".to_string() };
+            let name = presets::auto_name(&c, &what);
+            log(format!("presets: saved \"{name}\""));
+            menu::notice(format!("Preset saved: {name}"));
+            presets::add_preset(name, c);
+        }
+        C::PresetLoad(i) | C::PresetSpawn(i) => {
+            if let Some(p) = presets::presets().get(i) {
+                let cfg = p.cfg;
+                menu::edit_settings(ini, |c| presets::apply_spawn(c, &cfg));
+                log(format!("presets: using \"{}\"", p.name));
+            }
+        }
+        C::PresetDelete(i) => {
+            if let Some(name) = presets::delete_preset(i) {
+                log(format!("presets: deleted \"{name}\""));
+            }
+        }
         C::Count => menu::edit_settings(ini, |c| c.count = dialog::next_count(c.count)),
         C::Placement => menu::edit_settings(ini, |c| c.placement = dialog::next_placement(c.placement)),
         C::Ai => menu::edit_settings(ini, |c| c.ai = c.ai.next()),
         C::Team => menu::edit_settings(ini, |c| c.team = c.team.next()),
+        C::Looks => menu::edit_settings(ini, |c| {
+            if c.npc_param_id > 0 {
+                c.chara_init_id = catalog::next_looks(c.npc_param_id as u32, c.chara_init_id);
+            }
+        }),
         C::PickNearest => menu::edit_settings(ini, |c| {
             c.npc_param_id = 0;
             c.chr_id = 0;
@@ -123,7 +172,7 @@ pub fn settings_choice(choice: dialog::Choice, hits: &[catalog::Hit], recent: &[
         }),
         C::PickHit(i) => {
             if let Some(h) = hits.get(i) {
-                menu::choose(h.id, h.think, &h.label);
+                menu::choose(h.id, h.think, h.side, &h.label);
             }
         }
         C::PickRecent(i) => {
@@ -145,7 +194,18 @@ pub fn is_world_choice(choice: dialog::Choice) -> bool {
     use dialog::Choice as C;
     matches!(
         choice,
-        C::Spawn | C::Repeat | C::Reset | C::RemoveAll | C::RemoveLast | C::SavePoint | C::SaveIni | C::Ai | C::Team
+        C::Spawn
+            | C::Repeat
+            | C::Reset
+            | C::RemoveAll
+            | C::RemoveLast
+            | C::SavePoint
+            | C::SaveIni
+            | C::Ai
+            | C::Team
+            | C::One(..)
+            | C::PresetSpawn(_)
+            | C::ApplyFight
     )
 }
 
@@ -204,7 +264,7 @@ fn dump(world: &WorldChrMan, spawned: usize) {
         let b = dbg as *const _ as usize;
         let _ = std::fs::write(dir.join(format!("{name}-WorldChrManDbg-{b:x}.bin")), game::copy_memory(b, 0x400));
     }
-    let mut list = String::from("chr\tset\tindex\tstatus\tomission\tnpc\tdist2\n");
+    let mut list = String::from("chr\tset\tindex\tstatus\tomission\tnpc\tdist2\tclass\n");
     for (si, set) in world.chr_sets.iter().enumerate() {
         let Some(set) = set else { continue };
         let set: &eldenring::cs::ChrSet<eldenring::cs::ChrIns> = set;
@@ -219,10 +279,47 @@ fn dump(world: &WorldChrMan, spawned: usize) {
             let c = unsafe { c.as_ref() };
             let st = unsafe { *(&e.chr_load_status as *const _ as *const u8) };
             let om = unsafe { *(&c.omission_mode as *const _ as *const i32) };
+            let addr = c as *const _ as usize;
+            let class = game::class_name_of(addr).unwrap_or_default();
             list.push_str(&format!(
-                "{:x}\t{si}\t{i}\t{st}\t{om}\t{}\t{:.0}\n",
-                c as *const _ as usize, c.npc_param_id, c.distance_to_player_sqr
+                "{addr:x}\t{si}\t{i}\t{st}\t{om}\t{}\t{:.0}\t{class}\n",
+                c.npc_param_id, c.distance_to_player_sqr
             ));
+            // Human characters (nine-digit NpcParam ids) within 40 m: their
+            // whole ChrIns, to compare a spawned one with one the map placed.
+            if c.npc_param_id >= 100_000_000 && c.distance_to_player_sqr < 1600.0 {
+                let _ = std::fs::write(
+                    dir.join(format!("{name}-chr-{}-set{si}-{addr:x}.bin", c.npc_param_id)),
+                    game::copy_memory(addr, 0x1000),
+                );
+            }
+            // Any character within 15 m: the ChrIns and every object its first
+            // 0x600 bytes point to (0x800 each), to find where it keeps things
+            // the SDK does not name (the model's display mask...).
+            if c.distance_to_player_sqr < 225.0 {
+                let sub = dir.join(format!("{name}-near-{}-{addr:x}", c.npc_param_id));
+                let _ = std::fs::create_dir_all(&sub);
+                let _ = std::fs::write(sub.join("chr.bin"), game::copy_memory(addr, 0x1000));
+                let ptr_ok = |p: usize| p > 0x10000 && p < 0x7FFF_FFFF_FFFF && p % 8 == 0 && p != addr && game::readable(p, 0x800);
+                for off in (0..0x600).step_by(8) {
+                    if let Some(p) = game::read_usize(addr + off).filter(|p| ptr_ok(*p)) {
+                        let _ = std::fs::write(sub.join(format!("p{off:03x}-{p:x}.bin")), game::copy_memory(p, 0x800));
+                        // One level deeper for its model (+0x50) and its
+                        // controller (+0x58): where the model reads the parts
+                        // it shows from.
+                        if off == 0x50 || off == 0x58 {
+                            for off2 in (0..0x800).step_by(8) {
+                                if let Some(q) = game::read_usize(p + off2).filter(|q| ptr_ok(*q) && *q != p) {
+                                    let _ = std::fs::write(
+                                        sub.join(format!("p{off:03x}-q{off2:03x}-{q:x}.bin")),
+                                        game::copy_memory(q, 0x800),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
     let _ = std::fs::write(dir.join(format!("{name}-chrs.tsv")), list);
@@ -331,6 +428,14 @@ fn npc_name(npc_param_id: i32) -> Option<String> {
         return None;
     }
     texts::lookup(NPC_NAME_CATEGORY, name_id)
+}
+
+pub fn dll_dir() -> Option<&'static std::path::Path> {
+    DLL_DIR.get().map(|d| d.as_path())
+}
+
+pub fn describe_id_pub(id: u32) -> String {
+    describe_id(id)
 }
 
 fn describe_id(id: u32) -> String {
@@ -544,6 +649,10 @@ fn frame_inner() {
         let recent = st.arena.recent.clone();
         let hits = menu::search_hits();
         let hit_labels: Vec<String> = hits.iter().map(|h| h.label.clone()).collect();
+        let rows = st.arena.rows(world);
+        let favorites = presets::favorites();
+        let scalings = catalog::scaling_rows();
+        let preset_names: Vec<String> = presets::presets().into_iter().map(|p| p.name).collect();
         let v = dialog::View {
             cfg: &cfg,
             spawned: st.arena.spawned.len(),
@@ -551,6 +660,10 @@ fn frame_inner() {
             hits: &hit_labels,
             has_last: st.arena.has_last(),
             describe: &describe,
+            rows: &rows,
+            favorites: &favorites,
+            scalings: &scalings,
+            presets: &preset_names,
         };
         if let Some(choice) = st.dialog.step(player_handle, &v) {
             log(format!("dialog: {choice:?}"));
@@ -576,6 +689,9 @@ fn frame_inner() {
                 let cfg = current_config();
                 st.arena.set_team_all(cfg.team, world, cfg.side_change_respawn);
             }
+            C::One(id, act) => st.arena.act_one(id, act, world, &view, current_config().side_change_respawn),
+            C::PresetSpawn(_) => run(st, world, Action::Spawn),
+            C::ApplyFight => st.arena.apply_fight(current_config().fight, world),
             _ => {}
         }
     }
@@ -602,8 +718,10 @@ fn frame_inner() {
 
     {
         let mut snap = talk::SNAPSHOT.lock().unwrap_or_else(|e| e.into_inner());
-        snap.spawned = st.arena.spawned.len();
+        // With the ones still being created: a page built meanwhile shows them.
+        snap.spawned = st.arena.spawned.len() + st.arena.queued();
         snap.has_last = st.arena.has_last();
+        snap.rows = st.arena.rows(world);
         if snap.recent != st.arena.recent {
             snap.recent = st.arena.recent.clone();
         }
@@ -611,10 +729,13 @@ fn frame_inner() {
     talk::tick();
     st.arena.probe_tick(world, local_offset);
     if !st.arena.spawned.is_empty() {
-        st.arena.follow(world, &view, current_config().follow_distance);
+        let cfg_now = current_config();
+        st.arena.follow(world, &view, cfg_now.follow_distance);
+        st.arena.buddy_ai(world, cfg_now.buddy_ai);
+        buddy::set(cfg_now.buddy_ai);
     }
     st.arena.step_spawning(world);
-    st.arena.maintain(world, st.destroy);
+    st.arena.maintain(world, st.destroy, current_config().keep_bodies);
 
     let dead = st.arena.spawned.iter().filter(|s| s.dead).count();
     menu::set_status(if st.arena.spawned.is_empty() {
@@ -628,6 +749,7 @@ fn frame_inner() {
     });
 }
 
+#[cfg(not(feature = "builtin"))]
 #[unsafe(no_mangle)]
 /// # Safety
 /// Called by the Windows loader only.
@@ -636,18 +758,78 @@ pub unsafe extern "system" fn DllMain(hmodule: HMODULE, reason: u32, _: *mut cor
         return 1;
     }
     let mut buf = [0u16; 1024];
-    let n = unsafe { GetModuleFileNameW(Some(hmodule), &mut buf) } as usize;
+    let n = unsafe { windows::Win32::System::LibraryLoader::GetModuleFileNameW(Some(hmodule), &mut buf) } as usize;
     let path = PathBuf::from(String::from_utf16_lossy(&buf[..n]));
-    if let Some(dir) = path.parent() {
-        let _ = DLL_DIR.set(dir.to_path_buf());
+    let Some(dir) = path.parent() else { return 1 };
+    start(dir, hmodule.0 as usize, &format!("{BUILD} loaded from {}", path.display()), true);
+    1
+}
+
+/// Built into another DLL (NativeTweaks, feature `builtin`): starts NPC
+/// Spawner as its own DLL would. `dir` holds NpcSpawner.ini and
+/// NpcSpawner.log; `module` is the host DLL's HMODULE (owner of the menu
+/// entry). Only the first call does anything; it returns at once (the work
+/// runs on its own threads). Not to be called when `standalone_present`.
+#[cfg(feature = "builtin")]
+pub fn start_builtin(dir: &std::path::Path, module: usize) {
+    if BUILTIN_STARTED.swap(true, std::sync::atomic::Ordering::AcqRel) {
+        return;
     }
+    start(dir, module, &format!("{BUILD} built in, started from {}", dir.display()), true);
+}
+
+#[cfg(feature = "builtin")]
+static BUILTIN_STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// As start_builtin, but NPC Spawner's menu is not a provider of its own:
+/// NativeTweaks builds it into its list with add_pages (the F11 talk menu row
+/// is registered there too). Only the first start_builtin* call does anything.
+#[cfg(feature = "builtin")]
+pub fn start_builtin_hosted(dir: &std::path::Path, module: usize) {
+    if BUILTIN_STARTED.swap(true, std::sync::atomic::Ordering::AcqRel) {
+        return;
+    }
+    start(dir, module, &format!("{BUILD} built in (menu inside NativeTweaks), started from {}", dir.display()), false);
+}
+
+/// After start_builtin_hosted, from NativeTweaks' menu registration (before
+/// its commit): adds the "NPC Spawner" submenu with all its sections to
+/// `parent_page` of NativeTweaks' `provider`. False when it could not (then
+/// NativeTweaks shows nothing of it). Rows already added stay if it fails
+/// half-way (a provider cannot take rows back).
+#[cfg(feature = "builtin")]
+pub fn add_pages(provider: u64, parent_page: u64) -> bool {
+    if DLL_DIR.get().is_none() {
+        return false;
+    }
+    let ok = menu::add_pages(provider, parent_page, load_config());
+    if !ok {
+        log("menu: the NPC Spawner submenu could not be added to NativeTweaks' list");
+    }
+    ok
+}
+
+/// The separate NpcSpawner.dll is loaded, or sits in `dir`: the built-in
+/// copy should stay off.
+#[cfg(feature = "builtin")]
+pub fn standalone_present(dir: &std::path::Path) -> bool {
+    use windows::{Win32::System::LibraryLoader::GetModuleHandleW, core::w};
+    unsafe { GetModuleHandleW(w!("NpcSpawner.dll")) }.is_ok() || dir.join("NpcSpawner.dll").is_file()
+}
+
+/// Start-up shared by DllMain and start_builtin: fresh log, the menu entry
+/// and the frame task (both on their own threads).
+fn start(dir: &std::path::Path, module: usize, banner: &str, own_menu: bool) {
+    let _ = DLL_DIR.set(dir.to_path_buf());
     // A fresh log every launch.
     if let Some(dir) = DLL_DIR.get() {
         let _ = std::fs::write(dir.join("NpcSpawner.log"), "");
     }
-    log(format!("{BUILD} loaded from {}", path.display()));
-    let module = hmodule.0 as usize;
-    std::thread::spawn(move || menu::register(HMODULE(module as *mut _), load_config()));
+    log(banner);
+    presets::load();
+    if own_menu {
+        std::thread::spawn(move || menu::register(HMODULE(module as *mut _), load_config()));
+    }
     std::thread::spawn(|| {
         texts::install();
         // The DLL can load before the game has finished starting (the
@@ -676,7 +858,6 @@ pub unsafe extern "system" fn DllMain(hmodule: HMODULE, reason: u32, _: *mut cor
         std::mem::forget(task.run_recurring(frame as fn(&FD4TaskData), CSTaskGroupIndex::FrameBegin));
         log(format!("frame task installed; {:?}", load_config()));
     });
-    1
 }
 
 fn save_ini() {
