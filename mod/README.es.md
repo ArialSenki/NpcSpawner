@@ -1,4 +1,4 @@
-# NPC Spawner 1.2.1-beta
+# NPC Spawner 1.2.2-beta
 
 > **Beta.** Funciona, pero todavía se está terminando: puede tener detalles por pulir. Si algo falla, ayuda un informe con `NpcSpawner.log`.
 
@@ -22,7 +22,7 @@ Funciona en **Elden Ring 1.17, 1.17.1 y 1.17.2, versión mundial y japonesa, PC*
 - **IA:** activa, en pausa o quieta (se anima, pero ni se mueve ni ataca).
 - **Vida:** vida al aparecer, vida infinita, invulnerable.
 - **Daño, escalado de NG+ y tamaño:** el daño que reciben (del 0 % al 400 % del del juego), uno de los efectos de escalado de NG+ del juego (multiplica vida y ataque; el menú muestra cuánto) y su tamaño (solo la apariencia: sus golpes siguen siendo los del juego).
-- **Jefes como jefes:** los jefes se reconocen por la marca de jefe del propio juego, y un jefe cuyas fases son personajes distintos sale con cada fase bajo el nombre de su barra de vida: Malenia, Blade of Miquella y Malenia, Goddess of Rot (su segunda fase, completa con sus alas). Experimental: «Boss health bar» muestra la barra de jefe del juego para un jefe invocado (solo [boss]). Los eventos de su arena (cambios de fase, recompensas) no se ejecutan.
+- **Jefes como jefes:** los jefes se reconocen por la marca de jefe del propio juego, y un jefe cuyas fases son personajes distintos sale con cada fase bajo el nombre de su barra de vida: Malenia, Blade of Miquella y Malenia, Goddess of Rot (su segunda fase, completa con sus alas). Experimental: «Boss health bar» muestra la barra de jefe del juego para un jefe invocado (solo [boss]). Los eventos de su arena (cambios de fase, recompensas) no se ejecutan; el mod hace los pocos sin los que un jefe no puede luchar: Starscourge Radahn vuelve a bajar de su salto de meteoro, y el Tibia Mariner espera entre teletransportes como en su mapa. Promised Consort Radahn se queda en su primera fase: la segunda empieza con el evento de su arena.
 - **Humanos con su equipo:** los NPC humanos y los invasores aparecen con su cuerpo, su cara y su equipo, como les dan los mapas del juego. «Looks» elige otro de los aspectos que el juego da a un personaje (Millicent con o sin su prótesis...).
 - **Equipo:** en la lista de invocados, quítale piezas a un humano (armas, armadura, cara y pelo, talismanes, hechizos); vuelve a aparecer en el sitio sin ellas.
 - **Partes del modelo:** en la lista de invocados, muestra u oculta cada parte del modelo de un personaje (las alas de Malenia, la ropa de su primera fase, su espada...); vuelve a aparecer en el sitio con ellas.

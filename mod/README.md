@@ -1,4 +1,4 @@
-# NPC Spawner 1.2.1-beta
+# NPC Spawner 1.2.2-beta
 
 > **Beta.** It works, but it is still being finished: expect rough edges. If something goes wrong, a report with `NpcSpawner.log` helps.
 
@@ -22,7 +22,7 @@ Works on **Elden Ring 1.17, 1.17.1 and 1.17.2, worldwide and Japanese, PC** (eld
 - **AI:** active, paused, or still (animated, but it neither moves nor attacks).
 - **Health:** health at spawn, infinite health, invulnerable.
 - **Damage, NG+ scaling and size:** the damage they take (0 % to 400 % of the game's), one of the game's NG+ scaling effects (it multiplies health and attack; the menu shows by how much) and their size (looks only: their hits stay the game's).
-- **Bosses as bosses:** bosses are found by the game's own boss mark, and a boss whose forms are separate characters gets each form under the name of its health bar: Malenia, Blade of Miquella and Malenia, Goddess of Rot (her second form, complete with her wings). Experimental: "Boss health bar" shows the game's boss bar for a spawned boss ([boss] only). Their arena events (phase changes, rewards) do not run.
+- **Bosses as bosses:** bosses are found by the game's own boss mark, and a boss whose forms are separate characters gets each form under the name of its health bar: Malenia, Blade of Miquella and Malenia, Goddess of Rot (her second form, complete with her wings). Experimental: "Boss health bar" shows the game's boss bar for a spawned boss ([boss] only). Their arena events (phase changes, rewards) do not run; the mod does the few a boss cannot fight without: Starscourge Radahn comes down from his meteor leap, and the Tibia Mariner waits between teleports as on his map. Promised Consort Radahn stays in his first phase: his second one starts with his arena's event.
 - **Humans with their gear:** human NPCs and invaders spawn with their body, face and equipment, as the game's maps give them. "Looks" picks one of the other looks the game gives a character (Millicent with or without her prosthesis...).
 - **Equipment:** in the spawned characters' list, take pieces off a human (weapons, armour, face and hair, talismans, spells); it is spawned again in place without them.
 - **Model parts:** in the spawned characters' list, show or hide each part of a character's model (Malenia's wings, her first form's clothes, her sword...); it is spawned again in place with them.
