@@ -2,7 +2,8 @@
 
 An Elden Ring mod that spawns any enemy, boss or NPC wherever you are, to test builds, settings and mods. Offline only.
 
-- **Players:** see [mod/README.md](mod/README.md) (English) or [mod/README.es.md](mod/README.es.md) (Spanish), the same files that ship in the release archive. Releases are on Nexus Mods.
+- **Players:** see [mod/README.md](mod/README.md) (English) or [mod/README.es.md](mod/README.es.md) (Spanish), for setup and controls. The guides in the archive apply to the build you download.
+- **Download:** [current release and file history on Nexus Mods](https://www.nexusmods.com/eldenring/mods/11612?tab=files). The [GitHub release](https://github.com/ArialSenki/NpcSpawner/releases/tag/v1.0.0-beta) is an older beta, kept for reference. This repository hosts the source tree.
 - **Status:** beta.
 - **Game versions:** Elden Ring 1.17, 1.17.1 and 1.17.2, worldwide and Japanese (eldenring.exe 2.7.0.0, 2.7.1.0, 2.7.1.1, 2.7.2.0, 2.7.2.1), PC. Tested in game on 2.7.2.0.
 
