@@ -1,18 +1,19 @@
 # NPC Spawner
 
-[Player guide](mod/README.md) · [Guía en español](mod/README.es.md) · [Build](#building) · [Report a bug](https://github.com/ArialSenki/NpcSpawner/issues) · [Release history / Historial](HISTORY.md)
+**[Download 1.2.2-beta](https://github.com/ArialSenki/NpcSpawner/releases/download/v1.2.2-beta/NpcSpawner-1.2.2-beta.zip)** · [Player guide](mod/README.md) · [Guía en español](mod/README.es.md) · [History](HISTORY.md) · [Nexus Mods](https://www.nexusmods.com/eldenring/mods/11612?tab=files)
 
-**Solo sin conexión.** Pulsa F11 para abrir el menú. Si usas NativeTweaks r157 o posterior, busca NPC Spawner dentro del menú compartido de F11.
+Test a build against an Elden Ring boss, enemy or NPC wherever you are. Press **F11** to choose a character by name, ID, type or area. With NativeTweaks r157 or later, choose **NPC Spawner** from the shared F11 menu.
 
-**NPC Spawner 1.2.2-beta** · [Download ZIP](https://github.com/ArialSenki/NpcSpawner/releases/download/v1.2.2-beta/NpcSpawner-1.2.2-beta.zip) · [Source](https://github.com/ArialSenki/NpcSpawner/tree/v1.2.2-beta) · [Release notes](https://github.com/ArialSenki/NpcSpawner/releases/tag/v1.2.2-beta) · [Nexus Mods](https://www.nexusmods.com/eldenring/mods/11612?tab=files)
+**Offline only, with Easy Anti-Cheat disabled.** This is a beta for Elden Ring on PC. The in-game test was on 1.17.2 worldwide (`2.7.2.0`). The other supported executables (`2.7.0.0`, `2.7.1.0`, `2.7.1.1` and `2.7.2.1`) were checked without running the game.
 
-An Elden Ring mod that spawns any enemy, boss or NPC wherever you are, to test builds, settings and mods. Offline only.
+## First spawn
 
-- **Players:** see [mod/README.md](mod/README.md) (English) or [mod/README.es.md](mod/README.es.md) (Spanish), for setup and controls. The guides in the archive apply to the build you download.
-- **Status:** beta.
-- **Game versions:** Elden Ring 1.17, 1.17.1 and 1.17.2, worldwide and Japanese (eldenring.exe 2.7.0.0, 2.7.1.0, 2.7.1.1, 2.7.2.0, 2.7.2.1), PC. Tested in game on 2.7.2.0.
+1. Back up your save and install the [mod ZIP](https://github.com/ArialSenki/NpcSpawner/releases/tag/v1.2.2-beta) using the [loader instructions](mod/README.md#installation). Keep `NpcSpawner.dll` and `NpcSpawner.ini` together.
+2. With [NativeTweaks](https://github.com/ArialSenki/NativeTweaks), load `ERNativeUI.dll` → `NpcSpawner.dll` → `NativeTweaks.dll`. If the menu entry is missing, check this order first.
+3. Start with one enemy in an open area. **Ctrl+F6** uses your current settings. **Ctrl+F10** removes the last spawn and **Ctrl+Shift+F10** removes all of them. See [all hotkeys](mod/README.md#hotkeys).
+4. The mod reads `NpcSpawner.ini` on each spawn. Keep a copy of your favorites and presets before updating. Spawned characters disappear at the next loading screen. To uninstall, close the game and disable the mod or remove the files you added.
 
-It spawns characters through the game's own debug character creator. Its menus: a talk menu, like a merchant's, on F11, and an entry in the System menu with [NativeTweaks](https://www.nexusmods.com/eldenring/mods/11339). With NativeTweaks r157 or later, the talk menu is a row of NativeTweaks' shared F11 menu instead.
+If something goes wrong, [open an issue](https://github.com/ArialSenki/NpcSpawner/issues) with the game build, mod version, loader and steps. Copy the relevant lines of `NpcSpawner.log` **before relaunching**. With MO2, check `overwrite\DLLs`. Remove personal data before posting.
 
 ## Building
 

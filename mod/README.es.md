@@ -1,5 +1,7 @@
 # NPC Spawner 1.2.2-beta
 
+[Descargar el ZIP](https://github.com/ArialSenki/NpcSpawner/releases/download/v1.2.2-beta/NpcSpawner-1.2.2-beta.zip) · [English](README.md) · [Historial](../HISTORY.md) · [Informar de un problema](https://github.com/ArialSenki/NpcSpawner/issues)
+
 > **Beta.** Funciona, pero todavía se está terminando: puede tener detalles por pulir. Si algo falla, ayuda un informe con `NpcSpawner.log`.
 
 Invoca a cualquier enemigo, jefe o NPC de Elden Ring donde estés, para probar builds, ajustes y mods.
@@ -84,6 +86,10 @@ El menú está en inglés, y en chino simplificado cuando el juego está en chin
 - Muchos humanos o jefes grandes a la vez bajan el rendimiento (como lo harían en el juego).
 - Fallo conocido: el cuerpo de Malenia pierde sus partes unos segundos después de morir (su animación de muerte las oculta; vuelven cuando el cuerpo se queda quieto).
 - Algunos personajes solo existen en una postura: el modelo de Ranni es el de ella sentada en su silla.
+
+## Actualización y desinstalación
+
+Cierra el juego y conserva una copia del INI, los favoritos y las configuraciones guardadas. Si usas un gestor, desactiva la entrada anterior antes de activar la nueva. Para quitarlo, desactiva el mod o retira sus archivos. Conserva las DLL compartidas que usan otros mods. Para pedir ayuda, copia del registro solo las líneas relevantes antes de reiniciar y borra los datos personales.
 
 ## Créditos
 

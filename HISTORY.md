@@ -1,12 +1,10 @@
 # Release history / Historial de versiones
 
-**2026-12-20** · [Mod directory / Catálogo](https://github.com/ArialSenki)
+[All projects / Todos los proyectos](https://github.com/ArialSenki/ArialSenki/blob/main/HISTORY.md) · 2026-12-20
 
-Click a date to open the corresponding Nexus file list or GitHub release. **Archive** marks retired files. A dash means I found no matching entry on that platform. I group variants under the same version. Matching numbers do not guarantee identical files.
+**Version** opens the source tag or, where marked †, a commit that identifies the build. **Dates** open the Nexus file list or GitHub release. Archived files are for reference. A dash means no matching listing was found.
 
-Pulsa una fecha para abrir la lista de archivos de Nexus o la publicación de GitHub. **Archive** indica archivos retirados. Un guion indica que no encontré una publicación equivalente en esa plataforma. Agrupo las variantes de una misma versión. Las fechas pueden diferir entre plataformas y los archivos pueden ser distintos.
-
-[All projects / Todos los proyectos](https://github.com/ArialSenki/ArialSenki/blob/main/HISTORY.md)
+**Versión** abre la etiqueta del código o, si lleva †, un cambio que identifica esa versión. **Las fechas** abren los archivos de Nexus o la publicación en GitHub. Un guion indica que no consta en esa plataforma. Las variantes de una misma versión se agrupan en una fila.
 
 ## NPC Spawner
 
@@ -14,10 +12,10 @@ Pulsa una fecha para abrir la lista de archivos de Nexus o la publicación de Gi
 
 | Version / Versión | Nexus Mods | GitHub Releases |
 | --- | --- | --- |
-| `1.2.2-beta` | [2026-11-24](https://www.nexusmods.com/eldenring/mods/11612?tab=files) | [2026-12-18](https://github.com/ArialSenki/NpcSpawner/releases/tag/v1.2.2-beta) |
-| `1.2.1-beta` | [2026-11-23 (archive)](https://www.nexusmods.com/eldenring/mods/11612?tab=files&category=archived) | — |
-| `1.2.0-beta` | [2026-11-23 (archive)](https://www.nexusmods.com/eldenring/mods/11612?tab=files&category=archived) | — |
+| [`1.2.2-beta`](https://github.com/ArialSenki/NpcSpawner/tree/v1.2.2-beta) | [2026-11-24](https://www.nexusmods.com/eldenring/mods/11612?tab=files) | [2026-12-18](https://github.com/ArialSenki/NpcSpawner/releases/tag/v1.2.2-beta) |
+| [`1.2.1-beta`](https://github.com/ArialSenki/NpcSpawner/tree/c30f36d5d112ead5dd74f645bb291d0156409b69) † | [2026-11-23 (archive)](https://www.nexusmods.com/eldenring/mods/11612?tab=files&category=archived) | — |
+| [`1.2.0-beta`](https://github.com/ArialSenki/NpcSpawner/tree/720ba4c7e3b8016d1bafbf788e85c01a5705cf6f) † | [2026-11-23 (archive)](https://www.nexusmods.com/eldenring/mods/11612?tab=files&category=archived) | — |
 | `1.1.1-beta` | [2026-11-13 (archive)](https://www.nexusmods.com/eldenring/mods/11612?tab=files&category=archived) | — |
 | `1.1.0-beta` | [2026-11-13 (archive)](https://www.nexusmods.com/eldenring/mods/11612?tab=files&category=archived) | — |
-| `1.0.0-beta` | [2026-11-08 (archive)](https://www.nexusmods.com/eldenring/mods/11612?tab=files&category=archived) | [2026-11-08](https://github.com/ArialSenki/NpcSpawner/releases/tag/v1.0.0-beta) |
-| `1.0.0` | [2026-11-08 (archive)](https://www.nexusmods.com/eldenring/mods/11612?tab=files&category=archived) | — |
+| [`1.0.0-beta`](https://github.com/ArialSenki/NpcSpawner/tree/v1.0.0-beta) | [2026-11-08 (archive)](https://www.nexusmods.com/eldenring/mods/11612?tab=files&category=archived) | [2026-11-08](https://github.com/ArialSenki/NpcSpawner/releases/tag/v1.0.0-beta) |
+| [`1.0.0`](https://github.com/ArialSenki/NpcSpawner/tree/737d7912904bf53d84adc3485dbf7f41b05a4b98) † | [2026-11-08 (archive)](https://www.nexusmods.com/eldenring/mods/11612?tab=files&category=archived) | — |

@@ -1,5 +1,7 @@
 # NPC Spawner 1.2.2-beta
 
+[Download ZIP](https://github.com/ArialSenki/NpcSpawner/releases/download/v1.2.2-beta/NpcSpawner-1.2.2-beta.zip) · [Español](README.es.md) · [History](../HISTORY.md) · [Report a problem](https://github.com/ArialSenki/NpcSpawner/issues)
+
 > **Beta.** It works, but it is still being finished: expect rough edges. If something goes wrong, a report with `NpcSpawner.log` helps.
 
 Spawn any enemy, boss or NPC of Elden Ring wherever you are, to test builds, settings and mods.
@@ -84,6 +86,10 @@ The menu is in English, and in Simplified Chinese when the game is in Simplified
 - Many humans or big bosses at once lower performance (as they would in the game).
 - Known issue: Malenia's body loses its parts for a few seconds after she dies (her death animation hides them; they come back when the body is frozen).
 - Some characters only exist in one pose: Ranni's model is the one seated in her chair.
+
+## Updating and removing the mod
+
+Close the game. Back up your INI, favorites and presets. Disable the previous copy before enabling the new one. To uninstall, disable the mod in your manager or remove the files you added. Keep shared DLLs used by other mods. For a report, copy only relevant log lines before restarting and remove personal data.
 
 ## Credits
 
