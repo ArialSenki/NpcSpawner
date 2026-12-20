@@ -29,11 +29,9 @@ python -I package.py          # release\NpcSpawner-<version>-ER-1.17-1.17.1-1.17
 
 ## Layout
 
-| Path | What it is |
-|---|---|
-| `mod/` | The mod: `src/` (Rust), `data/` (embedded tables), `NpcSpawner.ini` (the defaults; a test checks it), the READMEs and THIRD-PARTY-NOTICES.txt of the release |
-| `vendor/fromsoftware-rs/` | The `eldenring` and `fromsoftware-shared` crates of fromsoftware-rs, with Elden Ring RVA bundles that are not upstream (see VENDORED.md) |
-| `tools/` | Rebuilding the zone data after a game update: `msbdump` (C#, reads the game's maps with Smithbox's libraries), `zones.py`, and `notices.py` (THIRD-PARTY-NOTICES.txt) |
+- [`mod/`](mod) contains the [Rust source](mod/src), [embedded tables](mod/data), [default settings](mod/NpcSpawner.ini), player guides and [third-party notices](mod/THIRD-PARTY-NOTICES.txt). A test checks the default settings.
+- [`vendor/fromsoftware-rs/`](vendor/fromsoftware-rs) contains the `eldenring` and `fromsoftware-shared` crates from fromsoftware-rs. The [vendor notes](vendor/fromsoftware-rs/VENDORED.md) cover the extra Elden Ring RVA bundles.
+- [`tools/`](tools) contains [msbdump](tools/msbdump), a C# tool that reads the game maps with Smithbox’s libraries, and [zones.py](tools/zones.py) for rebuilding the zone data after an update. [notices.py](tools/notices.py) generates the third-party notices.
 
 ### Source files (`mod/src/`)
 
