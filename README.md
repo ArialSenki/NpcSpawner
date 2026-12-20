@@ -1,6 +1,6 @@
 # NPC Spawner
 
-[Player guide](mod/README.md) · [Guía en español](mod/README.es.md) · [Build](#building) · [Report a bug](https://github.com/ArialSenki/NpcSpawner/issues)
+[Player guide](mod/README.md) · [Guía en español](mod/README.es.md) · [Build](#building) · [Report a bug](https://github.com/ArialSenki/NpcSpawner/issues) · [Release history / Historial](HISTORY.md)
 
 **Solo sin conexión.** Pulsa F11 para abrir el menú. Si usas NativeTweaks r157 o posterior, busca NPC Spawner dentro del menú compartido de F11.
 
