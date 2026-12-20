@@ -1,10 +1,12 @@
 # NPC Spawner
 
-**[Download 1.2.2-beta](https://github.com/ArialSenki/NpcSpawner/releases/download/v1.2.2-beta/NpcSpawner-1.2.2-beta.zip)** · [Player guide](mod/README.md) · [Guía en español](mod/README.es.md) · [History](HISTORY.md) · [Nexus Mods](https://www.nexusmods.com/eldenring/mods/11612?tab=files)
+**[Download 1.2.2-beta](https://github.com/ArialSenki/NpcSpawner/releases/download/v1.2.2-beta/NpcSpawner-1.2.2-beta.zip)** · [Player guide](mod/README.md) · [All 7 versions](HISTORY.md) · [Nexus Mods](https://www.nexusmods.com/eldenring/mods/11612?tab=files)
 
 Test a build against an Elden Ring boss, enemy or NPC wherever you are. Press **F11** to choose a character by name, ID, type or area. With NativeTweaks r157 or later, choose **NPC Spawner** from the shared F11 menu.
 
 **Offline only, with Easy Anti-Cheat disabled.** This is a beta for Elden Ring on PC. The in-game test was on 1.17.2 worldwide (`2.7.2.0`). The other supported executables (`2.7.0.0`, `2.7.1.0`, `2.7.1.1` and `2.7.2.1`) were checked without running the game.
+
+If your ZIP’s notices say `1.0.0-beta`, check the heading in the bundled README. [How to identify each build](HISTORY.md#identifying-an-older-copy)
 
 ## First spawn
 
@@ -51,7 +53,7 @@ python -I package.py          # release\NpcSpawner-<version>-ER-1.17-1.17.1-1.17
 
 NPC Spawner is licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
 
-Third-party parts keep their own licenses, listed in [mod/THIRD-PARTY-NOTICES.txt](mod/THIRD-PARTY-NOTICES.txt):
+See [the full third-party notices](mod/THIRD-PARTY-NOTICES.txt) for each dependency’s license.
 - fromsoftware-rs: MIT OR Apache-2.0.
 - The NpcParam row names and map zone names from [Smithbox](https://github.com/vawser/Smithbox): MIT.
 

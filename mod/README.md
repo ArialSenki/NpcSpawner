@@ -1,8 +1,8 @@
 # NPC Spawner 1.2.2-beta
 
-[Download ZIP](https://github.com/ArialSenki/NpcSpawner/releases/download/v1.2.2-beta/NpcSpawner-1.2.2-beta.zip) · [Español](README.es.md) · [History](../HISTORY.md) · [Report a problem](https://github.com/ArialSenki/NpcSpawner/issues)
+[Download ZIP](https://github.com/ArialSenki/NpcSpawner/releases/download/v1.2.2-beta/NpcSpawner-1.2.2-beta.zip) · [History](../HISTORY.md) · [Report a problem](https://github.com/ArialSenki/NpcSpawner/issues)
 
-> **Beta.** It works, but it is still being finished: expect rough edges. If something goes wrong, a report with `NpcSpawner.log` helps.
+> **Beta.** Some encounters can behave differently outside their original area. If something goes wrong, a report with `NpcSpawner.log` helps.
 
 Spawn any enemy, boss or NPC of Elden Ring wherever you are, to test builds, settings and mods.
 
