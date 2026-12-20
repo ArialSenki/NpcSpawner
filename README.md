@@ -1,5 +1,9 @@
 # NPC Spawner
 
+[Player guide](mod/README.md) · [Guía en español](mod/README.es.md) · [Build](#building) · [Report a bug](https://github.com/ArialSenki/NpcSpawner/issues)
+
+**Solo sin conexión.** Pulsa F11 para abrir el menú. Si usas NativeTweaks r157 o posterior, busca NPC Spawner dentro del menú compartido de F11.
+
 **NPC Spawner 1.2.2-beta** · [Download ZIP](https://github.com/ArialSenki/NpcSpawner/releases/download/v1.2.2-beta/NpcSpawner-1.2.2-beta.zip) · [Source](https://github.com/ArialSenki/NpcSpawner/tree/v1.2.2-beta) · [Release notes](https://github.com/ArialSenki/NpcSpawner/releases/tag/v1.2.2-beta) · [Nexus Mods](https://www.nexusmods.com/eldenring/mods/11612?tab=files)
 
 An Elden Ring mod that spawns any enemy, boss or NPC wherever you are, to test builds, settings and mods. Offline only.
